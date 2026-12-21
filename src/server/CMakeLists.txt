@@ -11,7 +11,13 @@
 add_subdirectory(database)
 add_subdirectory(proto)
 add_subdirectory(shared)
-add_subdirectory(bnetserver)
+# The login server is its own repository, TrinityForeverCore/ForeverBnetServer, checked out here
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/bnetserver/CMakeLists.txt)
+  add_subdirectory(bnetserver)
+else()
+  message(STATUS "bnetserver: not checked out at src/server/bnetserver, building worldserver only "
+    "(git clone https://github.com/TrinityForeverCore/ForeverBnetServer.git src/server/bnetserver)")
+endif()
 add_subdirectory(game)
 add_subdirectory(scripts)
 add_subdirectory(../modules modules)

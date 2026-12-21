@@ -30,6 +30,11 @@ jobs:
             launcher: ccache
     steps:
     - uses: actions/checkout@v7
+    - name: Check out the login server (TrinityForeverCore/ForeverBnetServer)
+      uses: actions/checkout@v7
+      with:
+        repository: TrinityForeverCore/ForeverBnetServer
+        path: src/server/bnetserver
     - name: Set reusable strings
       id: strings
       shell: bash

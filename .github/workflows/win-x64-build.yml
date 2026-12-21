@@ -19,6 +19,11 @@ jobs:
       OPENSSL_ROOT_DIR: C:/libs/openssl
     steps:
     - uses: actions/checkout@v7
+    - name: Check out the login server (TrinityForeverCore/ForeverBnetServer)
+      uses: actions/checkout@v7
+      with:
+        repository: TrinityForeverCore/ForeverBnetServer
+        path: src/server/bnetserver
 
     # The runner image's MySQL moves with its updates (8.0, then 8.4): use the one on PATH, as CMake does
     - name: Locate MySQL
