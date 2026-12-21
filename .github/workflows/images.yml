@@ -1,0 +1,91 @@
+# Server and bot-bridge images, pushed to ECR. The deployment that runs them (infrastructure, manifests, which tag each
+# realm runs) lives in a separate deployment repository, not here.
+#
+# Called by release.yml when a release is cut, with its tag (vX.Y.Z): every image a deploy can run is a release, so the
+# tag in the cluster names the commit and the CHANGELOG.md section it came from. Both images build from docker/Dockerfile
+# with plain `docker build`, exactly as on a laptop, natively on GitHub's arm64 runner (free for public repositories;
+# the EKS nodes are Graviton): emulating the compile under QEMU would take hours.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables), from that deployment's `terraform output`:
+#   AWS_ECR_PUSH_ROLE_ARN   github_actions_role_arn
+#   AWS_ACCOUNT_ID          aws_account_id
+#   AWS_REGION              optional, default us-east-1
+name: Images
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag: the release tag, vX.Y.Z"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for the AWS role
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  images:
+    name: arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      # The compile needs ~12 GB (sources, objects, Boost, the image layers); the standard runner image ships SDKs this
+      # build never uses. Removing them frees well over that, so no larger (paid) runner is needed.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache \
+            /usr/local/share/powershell /usr/share/swift /usr/local/share/chromium /usr/local/lib/node_modules
+          docker system prune -af >/dev/null
+          df -h /
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      # The Dockerfile leaves .git out of the build context; hand it the commit so the server's version line names it.
+      - name: Revision
+        id: rev
+        run: |
+          echo "hash=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git show -s --format=%ci HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: forever-images-${{ github.run_id }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build server image
+        env:
+          IMAGE: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/forever-trinitycore:${{ inputs.tag }}
+        run: |
+          docker build \
+            --build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}" \
+            --build-arg REV_BRANCH="${{ inputs.tag }}" \
+            -f docker/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Build bot-bridge image
+        env:
+          IMAGE: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/forever-bot-bridge:${{ inputs.tag }}
+        run: |
+          docker build \
+            --build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}" \
+            --build-arg REV_BRANCH="${{ inputs.tag }}" \
+            --target bot-bridge -f docker/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Summary
+        run: |
+          {
+            echo "### Images ${{ inputs.tag }}"
+            echo "- forever-trinitycore:${{ inputs.tag }}"
+            echo "- forever-bot-bridge:${{ inputs.tag }}"
+          } >> "$GITHUB_STEP_SUMMARY"
