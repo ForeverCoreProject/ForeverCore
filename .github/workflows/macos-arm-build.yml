@@ -17,10 +17,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - name: Check out the login server (TrinityForeverCore/ForeverBnetServer)
+    - name: Check out the login server (ForeverCoreProject/ForeverBnetServer)
       uses: actions/checkout@v7
       with:
-        repository: TrinityForeverCore/ForeverBnetServer
+        repository: ForeverCoreProject/ForeverBnetServer
         path: src/server/bnetserver
 
     - name: Set reusable strings

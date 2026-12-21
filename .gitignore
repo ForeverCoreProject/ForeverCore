@@ -73,5 +73,5 @@ phase7a-compile-log.txt
 # rendered per machine from config/my.ini.template by scripts/install.ps1
 /config/my.ini
 
-# The login server, its own repository (TrinityForeverCore/ForeverBnetServer) checked out here
+# The login server, its own repository (ForeverCoreProject/ForeverBnetServer) checked out here
 /src/server/bnetserver/
