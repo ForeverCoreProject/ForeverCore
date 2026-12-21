@@ -6,10 +6,10 @@ name: Release
 # 1. Every push to main updates one standing release pull request, "chore(release): release X.Y.Z": release-please reads
 #    the Conventional Commit subjects since the last release (each a squash-merged PR title, checked by pr-title.yml),
 #    works out the bump and writes the version's CHANGELOG.md section.
-#    Versions are semver release candidates of the next upstream version: Karrz1/ForeverCore is at 0.1.44, so ours are
-#    0.1.44-rc.N ("versioning": "prerelease"), carried on from blairham/ForeverCore's line so a deployment's tags keep
-#    counting up, and published as GitHub prereleases named "Forever 0.1.44-rc.N". After taking an upstream release at
-#    or past that version, start the next line with a "Release-As: 0.1.45-rc.1" footer in a commit on main.
+#    Versions are plain semver releases (0.1.45, 0.1.46, ...), published as GitHub releases named "Forever 0.1.45". They
+#    went on from blairham/ForeverCore's release candidates (last 0.1.44-rc.7) with a "Release-As: 0.1.45" footer, past
+#    the v0.1.44 that upstream already tagged. To set a version by hand, put a "Release-As: X.Y.Z" footer in a commit on
+#    main.
 # 2. Merging that pull request is the release: release-please tags vX.Y.Z and creates the GitHub release, then the
 #    images job builds and pushes the release's images (images.yml).
 #
