@@ -1,7 +1,7 @@
 # Upstream TrinityCore flavors
 
 Images of **upstream** TrinityCore, not of ForeverCore, for the other flavors of
-[blairham/ForeverDeploy](https://github.com/blairham/ForeverDeploy) (its `flavors/<flavor>/`):
+[TrinityForeverCore/ForeverDeploy](https://github.com/TrinityForeverCore/ForeverDeploy) (its `flavors/<flavor>/`):
 
 | Flavor | TrinityCore branch | Login server | ECR repository |
 |---|---|---|---|

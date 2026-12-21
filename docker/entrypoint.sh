@@ -302,7 +302,8 @@ configure_bots() {
 # PLAYERBOT_DB database is still empty. The database itself and the grant come from mysql-init (see k8s/README.md for an
 # existing MySQL volume). The schema file creates and uses `playerbot` by name; another name is substituted on the way in.
 init_playerbot_db() {
-    local dir=/src/TrinityCore/sql/playerbot_shared n
+    # shipped with the module (TrinityForeverCore/ForeverBots), which the image keeps at its place in the source tree
+    local dir=/src/TrinityCore/src/modules/PlayerbotV2/sql/playerbot_shared n
     [ -f "$dir/playerbot_shared_schema.sql" ] || return 0
     # SHOW DATABASES lists only the databases this user has rights on (information_schema would answer 0 either way)
     if [ "$(mysql_q "SHOW DATABASES LIKE '${PLAYERBOT_DB//_/\\_}'")" != "$PLAYERBOT_DB" ]; then

@@ -4,12 +4,11 @@ Runs this ForeverCore checkout as a server for the **WoW Forever client (Classic
 and `bnetserver` (Battle.net login over TLS), plus a one-shot extractor for the game data. The image is compiled
 from the sources in this repository, so what you run is exactly what is checked out.
 
-This is the `docker` branch of [blairham/ForeverCore](https://github.com/blairham/ForeverCore): Karrz1's
-`forever-bots` branch (ForeverCore `forever` plus the PlayerbotV2 bots) plus this folder. Everything Docker-specific
-lives in `docker/`, so merging `forever-bots` back in never conflicts with it.
-
-The players' side (the launcher, and the account sign-up website that runs next to this server) is in
-[blairham/ForeverCoreLauncher](https://github.com/blairham/ForeverCoreLauncher).
+The bots are a module of their own, [TrinityForeverCore/ForeverBots](https://github.com/TrinityForeverCore/ForeverBots),
+cloned into `src/modules/PlayerbotV2` (see [Bots](#bots)); their chat program is
+[TrinityForeverCore/BotBridge](https://github.com/TrinityForeverCore/BotBridge). The players' side (the launcher, and
+the account sign-up website that runs next to this server) is
+[TrinityForeverCore/ForeverLauncher](https://github.com/TrinityForeverCore/ForeverLauncher).
 
 ## Run the server
 
@@ -17,7 +16,9 @@ You need a Linux server with **Docker** and Docker Compose, 8 GB of RAM to build
 and the game client (to extract its data). Everything runs from this folder:
 
 ```sh
-git clone -b docker https://github.com/blairham/ForeverCore.git && cd ForeverCore/docker
+git clone https://github.com/TrinityForeverCore/ForeverCore.git && cd ForeverCore
+git clone https://github.com/TrinityForeverCore/ForeverBots.git src/modules/PlayerbotV2   # the bots; skip for none
+cd docker
 cp .env.example .env               # passwords, PUBLIC_ADDRESS (public IP or DNS name), WOW_DIR, CLIENT_BUILD
 ./scripts/gen-certs.sh             # your own CA + server certificate (never share certs/ca/forever_root_ca.key)
 docker compose build               # compiles ForeverCore, takes a while
@@ -26,8 +27,7 @@ docker compose up -d
 docker compose logs -f worldserver # the first start imports the database (a few minutes)
 ```
 
-Cloning ForeverCore with `transfer.fsckObjects` on fails on a few old commits with malformed author lines; add
-`-c fetch.fsck.badName=ignore -c fetch.fsck.badEmail=ignore` to the clone if it does.
+With the bots cloned, set `BOTS=1` in `.env` before `docker compose build`.
 
 ### Ports
 
@@ -40,7 +40,7 @@ Forward these ports to the server on your router / firewall (**TCP only**, no UD
 | 8085 | worldserver | the game itself, once in the realm (`WORLD_PORT`; one port per realm) |
 
 Never expose MySQL (3306) or SOAP (7878): they stay on the internal `forever` Docker network, which the
-ForeverCoreLauncher website joins.
+ForeverLauncher website joins.
 
 ### Accounts from the console
 
@@ -49,12 +49,14 @@ docker compose attach worldserver   # leave with Ctrl+P, Ctrl+Q
 bnetaccount create mail@example.com Password
 ```
 
-Or run the [ForeverCoreLauncher](https://github.com/blairham/ForeverCoreLauncher) website for open sign-up.
+Or run the [ForeverLauncher](https://github.com/TrinityForeverCore/ForeverLauncher) website for open sign-up.
 
 ### Other ways to host it
 
-- **Kubernetes (AWS EKS, or kind locally)**: [blairham/ForeverDeploy](https://github.com/blairham/ForeverDeploy) runs
-  these images with Terraform and kustomize, and keeps every version and realm setting in one place.
+- **Kubernetes (AWS EKS, or kind locally)**: [TrinityForeverCore/ForeverDeploy](https://github.com/TrinityForeverCore/ForeverDeploy)
+  runs these images with Terraform and kustomize, and keeps every version and realm setting in one place.
+- **Prebuilt images**: each release publishes `ghcr.io/trinityforevercore/worldserver`, `bnetserver` and
+  `worldserver-bots` at its tag (`.github/workflows/images.yml`).
 
 ## Several realms
 
@@ -141,8 +143,10 @@ realm's worldserver. A pick the account may not enter, or a realm that is offlin
 
 ## Bots
 
-The image builds the PlayerbotV2 bots into worldserver (`BOTS=1`, the default; `BOTS=0` for the plain server). Their
-defaults come from `zz-forever-bots.conf` (about 220 roaming bots, auction house bot, bot raid tactics); every key is
+With [ForeverBots](https://github.com/TrinityForeverCore/ForeverBots) cloned to `src/modules/PlayerbotV2`, `BOTS=1`
+builds its PlayerbotV2 bots into worldserver (`BOTS=0`, the default, is the plain server). The image keeps the module's
+migrations at the same place under `/src/TrinityCore`, where its runner reads them, and adds its world fixes
+(`sql/custom_world`) to the core's custom world updates. Their defaults come from `zz-forever-bots.conf` (about 220 roaming bots, auction house bot, bot raid tactics); every key is
 documented in `src/modules/PlayerbotV2/conf/playerbot.conf.dist`. Change them with `Key = Value` lines in
 `overrides/worldserver.conf`, which the entrypoint loads after the bots' file (e.g. `Playerbot.World.MaxBots = 100`
 on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
@@ -153,12 +157,13 @@ on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
   `CREATE DATABASE playerbot; GRANT ALL ON playerbot.* TO 'trinity'@'%';`
 - **Commanding bots** (`/fb` window, `.bot` commands) needs a GM account: in the worldserver console,
   `account set gmlevel <account> 3 -1`. Hired bots (Sellsword Captains beside innkeepers) work for everyone.
-- **Add-ons**: players need `ForeverBots` (and its companions) in `_forever_/Interface/AddOns`; the image carries the
-  matching ones in `/opt/trinitycore/addons`.
-- **Bot chat** (`BOT_BRIDGE=1`, the default): the `bot-bridge` service runs Karrz1's bot bridge
-  (`src/modules/PlayerbotV2/BOT_BRIDGE.md`): players talk to bots and bots answer and act through a language model on an
+- **Add-ons**: players need `ForeverBots` (and its companions) in `_forever_/Interface/AddOns`, from
+  [ForeverBotsAddon](https://github.com/TrinityForeverCore/ForeverBotsAddon)'s releases.
+- **Bot chat** (`BOT_BRIDGE=1`, the default): the `bot-bridge` service runs
+  [BotBridge](https://github.com/TrinityForeverCore/BotBridge), built from that repository (`BOTBRIDGE_REF` in `.env`
+  picks a commit; default `main`; ForeverBots' `BOT_BRIDGE.md` documents the protocol): players talk to bots and bots answer and act through a language model on an
   OpenAI-style service, `BOT_BRIDGE_URL` with model `BOT_BRIDGE_MODEL` (default: Ollama on the Docker host, model
-  `forevercore-bots`, which the ForeverCoreLauncher launcher's Bots tab sets up). Without a reachable model the bots
+  `forevercore-bots`, which the ForeverLauncher launcher's Bots tab sets up). Without a reachable model the bots
   answer with fixed lines. `BOT_SWEARING=1` lets them swear (rude words only).
 
 - **Navigation mesh**: world bots are only placed where `data/mmaps` exists, and pathfinding (`MMAP_PATHFINDING=1`)
@@ -171,8 +176,8 @@ on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
 - **Client builds**: set `CLIENT_BUILD` in `.env` to builds newer than the code knows (comma-separated); the build
   number is in the client's `.build.info` (`1.60.1.<build>`).
 - **Config overrides**: `Key = Value` lines in `overrides/worldserver.conf` or `overrides/bnetserver.conf`.
-- **Update**: merge Karrz1's `forever-bots` branch into `docker`, then
-  `docker compose build && docker compose up -d`; new SQL updates are applied on start.
+- **Update**: `git pull` here (and in `src/modules/PlayerbotV2`), then `docker compose build && docker compose up -d`;
+  new SQL updates are applied on start.
 - **Server fixes** go in the source tree as ordinary commits (`sql/custom/...`, `src/...`), not as patches.
 - **Packet logs**: `PACKET_LOG=1` in `.env`, then `scripts/pkt-dump.py` reads them.
 - The CascLib tweak in the `Dockerfile` lets the extractor read a client mounted read-only.
@@ -181,7 +186,8 @@ on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
 
 | Path | What it is |
 |---|---|
-| `Dockerfile` | Compiles worldserver, bnetserver and the extractors from the repository root; downloads the Forever database release. |
+| `Dockerfile` | Compiles worldserver, bnetserver and the extractors from the repository root; downloads the Forever database release. Targets `worldserver` (the default) and `bnetserver`. |
+| `components.env` | The ForeverBots and BotBridge commits a release's images are built with. |
 | `docker-compose.yml`, `.env.example` | mysql, worldserver, bnetserver, extractor (profile `tools`). |
 | `entrypoint.sh` | Writes the configs from the environment at start, marks the realm online. |
 | `extract.sh` | Game data extraction (maps, vmaps, and the mmaps navigation mesh; `MMAPS_ONLY=1` for the mesh alone). |

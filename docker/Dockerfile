@@ -1,10 +1,16 @@
 # ForeverCore (WoW Forever client 1.60.1) built from this checkout. Only Docker is needed, from the repository root:
-#   docker build -f docker/Dockerfile -t forever-trinitycore .
+#   docker build -f docker/Dockerfile -t forever-worldserver .                      the world server (and every binary)
+#   docker build -f docker/Dockerfile --target bnetserver -t forever-bnetserver .   the login server alone
 # (docker compose does the same from docker/docker-compose.yml.)
 #
-# Stage 1: compile worldserver + bnetserver
-# Stage 2: download the Forever database release (world + hotfixes)
-# Stage 3: slim runtime image
+# With the bots: clone TrinityForeverCore/ForeverBots to src/modules/PlayerbotV2 first, then add --build-arg BOTS=1.
+#   git clone https://github.com/TrinityForeverCore/ForeverBots.git src/modules/PlayerbotV2
+#
+# Stage build:      compile worldserver + bnetserver (+ the bots' module)
+# Stage tdb:        download the Forever database release (world + hotfixes)
+# Stage runtime:    the libraries both servers need
+# Target bnetserver: runtime + the login server, without the world database release
+# Target worldserver (the default, last): runtime + everything, as the realms run it
 
 ARG UBUNTU_VERSION=24.04
 
@@ -26,10 +32,20 @@ COPY tests/ tests/
 COPY sql/ sql/
 COPY src/ src/
 
+# BOTS=1: build the PlayerbotV2 bots into worldserver, from TrinityForeverCore/ForeverBots checked out at
+# src/modules/PlayerbotV2; 0 (the default) = the plain server
+ARG BOTS=0
+# The module's world fixes go where the core's updater applies custom world SQL; its own migrations
+# (sql/playerbot_v2, sql/playerbot_shared) stay in the module, where its runner and the entrypoint read them.
+RUN if [ "${BOTS}" = 1 ]; then \
+        [ -f src/modules/PlayerbotV2/CMakeLists.txt ] || { echo "BOTS=1 needs TrinityForeverCore/ForeverBots at src/modules/PlayerbotV2" >&2; exit 1; }; \
+        if [ -d src/modules/PlayerbotV2/sql/custom_world ]; then cp src/modules/PlayerbotV2/sql/custom_world/*.sql sql/custom/world/; fi; \
+    fi \
+    && mkdir -p /stage/modules \
+    && if [ "${BOTS}" = 1 ]; then mkdir -p /stage/modules/PlayerbotV2 && cp -r src/modules/PlayerbotV2/sql /stage/modules/PlayerbotV2/; fi
+
 # BUILD_JOBS: lower it on small machines (GCC needs ~2 GB RAM per job on the biggest files)
 ARG BUILD_JOBS=4
-# BOTS=1: build the PlayerbotV2 bots into worldserver (forever-bots); 0 = the plain server
-ARG BOTS=1
 # TOOLS=1: also build mapextractor / vmap4extractor / vmap4assembler / mmaps_generator
 ARG TOOLS=1
 # REV_*: the commit the sources came from. .git is not in the build context, so without these the server reports
@@ -97,19 +113,10 @@ RUN curl -fL --retry 3 -o tdb.7z "${TDB_URL}" \
     && ! grep -l 'DEFINER=' /tdb/*.sql \
     && ls -la /tdb
 
-############################ bot bridge ############################
-# Karrz1's bot bridge (PlayerbotV2): reads the worldserver's bridge folder, asks a language model on an OpenAI-style
-# service (Ollama) what each bot says and does, writes the answers back. Standard library only.
-#   docker build --target bot-bridge -f docker/Dockerfile .
-FROM python:3.12-slim AS bot-bridge
-# tini as PID 1 (see the runtime stage): python as PID 1 ignores SIGTERM, and every stop waited out the grace period
-RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
-COPY src/modules/PlayerbotV2/tools/bot_bridge_ollama.py /app/bot_bridge_ollama.py
-ENV PYTHONUNBUFFERED=1
-ENTRYPOINT ["/usr/bin/tini", "-g", "--", "python", "/app/bot_bridge_ollama.py"]
+# The bot bridge is built by TrinityForeverCore/BotBridge, from its own Dockerfile.
 
 ############################ runtime ############################
-FROM ubuntu:${UBUNTU_VERSION}
+FROM ubuntu:${UBUNTU_VERSION} AS runtime
 
 ARG DEBIAN_FRONTEND=noninteractive
 # mysql-client is required: the TrinityCore DB updater shells out to the `mysql` binary
@@ -123,10 +130,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build /opt/trinitycore /opt/trinitycore
 # The updater looks for sql/ under the source directory baked in at build time
 COPY --from=build /src/TrinityCore/sql /src/TrinityCore/sql
-# The bots' in-game add-ons, matching this server's bot code (served to players by the ForeverCoreLauncher website)
-COPY --from=build /src/TrinityCore/src/modules/PlayerbotV2/Addon /opt/trinitycore/addons
-# worldserver's auto-setup imports TDB_full_*.sql from its working directory
-COPY --from=tdb /tdb/ /opt/trinitycore/bin/
+# The bots' migrations, where their runner and the entrypoint look for them (empty for BOTS=0). The bots' in-game
+# add-ons are released by their own repositories, not carried here.
+COPY --from=build /stage/modules/ /src/TrinityCore/src/modules/
 COPY docker/entrypoint.sh docker/extract.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/extract.sh \
     && mkdir -p /opt/trinitycore/data /opt/trinitycore/logs /opt/trinitycore/certs /opt/trinitycore/overrides
@@ -137,4 +143,16 @@ WORKDIR /opt/trinitycore/bin
 # python as PID 1 ignores SIGTERM unless it traps it, so a stop waited out the pod's grace period; the servers
 # themselves handle the signal once exec'd.
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/entrypoint.sh"]
+
+############################ bnetserver ############################
+# The login server on its own: no world database release, which only worldserver imports.
+FROM runtime AS bnetserver
+CMD ["bnetserver"]
+
+############################ worldserver (default) ############################
+# Everything, as the realms run it. Last, so a build without --target is this one. It also runs bnetserver
+# (CMD bnetserver), for a deployment that has not moved its login server to the image above.
+FROM runtime AS worldserver
+# worldserver's auto-setup imports TDB_full_*.sql from its working directory
+COPY --from=tdb /tdb/ /opt/trinitycore/bin/
 CMD ["worldserver"]

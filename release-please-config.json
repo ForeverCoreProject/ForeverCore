@@ -7,7 +7,7 @@
   "prerelease": true,
   "prerelease-type": "rc",
   "bump-patch-for-minor-pre-major": true,
-  "bootstrap-sha": "c7786ddbecab7be45f74b58a2bc61d429eb9ba19",
+  "bootstrap-sha": "ad7989eeae778fb0c71e8881c1c1126b5f7a17a6",
   "changelog-sections": [
     { "type": "feat", "section": "Added" },
     { "type": "fix", "section": "Fixed" },

@@ -1,5 +1,5 @@
 # An upstream TrinityCore flavor (master, 3.3.5, cata_classic, wotlk_classic) at a pinned commit, for
-# blairham/ForeverDeploy's flavors: world server, its login server (bnetserver, or authserver on 3.3.5) and the data
+# TrinityForeverCore/ForeverDeploy's flavors: world server, its login server (bnetserver, or authserver on 3.3.5) and the data
 # extractors, in one image. Nothing of ForeverCore goes in: the sources come from TrinityCore/TrinityCore at TC_COMMIT,
 # the world database from the TDB release at TDB_URL. docker/upstream/flavors/<flavor>.env pins both; the workflow
 # "Upstream images" passes them. The build context is this folder alone (the entrypoint and the extractor script):

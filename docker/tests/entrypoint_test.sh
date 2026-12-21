@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 ENTRYPOINT="$REPO/docker/entrypoint.sh"
 DIST="$REPO/src/server/worldserver/worldserver.conf.dist"
-SCHEMA="$REPO/sql/playerbot_shared/playerbot_shared_schema.sql"
+SCHEMA="$REPO/src/modules/PlayerbotV2/sql/playerbot_shared/playerbot_shared_schema.sql"
 
 failures=0
 checks=0
@@ -123,12 +123,16 @@ for bad in REALM_TYPE=hardcore REALM_TYPE=PvP REALM_ID=0 REALM_ID=-1 REALM_ID=7x
     fi
 done
 
-# --- the bots' schema import names PLAYERBOT_DB
-got="$(PLAYERBOT_DB=playerbot_pvp DB_PASSWORD=x bash -c 'source "$1"; playerbot_schema_sql "$2"' _ "$ENTRYPOINT" "$SCHEMA" \
-    | grep -E '^(CREATE DATABASE|USE) ' | grep -oE '`[a-z_]+`' | sort -u | tr '\n' ' ')"
-expect "schema import database" '`playerbot_pvp` ' "$got"
-got="$(DB_PASSWORD=x bash -c 'source "$1"; playerbot_schema_sql "$2"' _ "$ENTRYPOINT" "$SCHEMA" | cmp - "$SCHEMA" && echo same)"
-expect "schema import unchanged with the default name" same "$got"
+# --- the bots' schema import names PLAYERBOT_DB (needs TrinityForeverCore/ForeverBots at src/modules/PlayerbotV2)
+if [ -f "$SCHEMA" ]; then
+    got="$(PLAYERBOT_DB=playerbot_pvp DB_PASSWORD=x bash -c 'source "$1"; playerbot_schema_sql "$2"' _ "$ENTRYPOINT" "$SCHEMA" \
+        | grep -E '^(CREATE DATABASE|USE) ' | grep -oE '`[a-z_]+`' | sort -u | tr '\n' ' ')"
+    expect "schema import database" '`playerbot_pvp` ' "$got"
+    got="$(DB_PASSWORD=x bash -c 'source "$1"; playerbot_schema_sql "$2"' _ "$ENTRYPOINT" "$SCHEMA" | cmp - "$SCHEMA" && echo same)"
+    expect "schema import unchanged with the default name" same "$got"
+else
+    echo "SKIP: the bots' schema import (no $SCHEMA: ForeverBots is not checked out)"
+fi
 
 # --- register_realm: the SQL it sends (mysql_q and auth_q replaced by recorders; the realm row does not exist yet)
 register() { # register <answer to "row exists"> [VAR=value ...]
@@ -191,7 +195,7 @@ checks=$((checks + 1))
 d="$TMP/badgroup"
 run_configure "$d" REALM_GROUP=0 && fail "REALM_GROUP=0 accepted"
 
-# --- WORLD_UPDATES: one realm of a group applies the shared world and hotfixes updates (blairham/ForeverDeploy#53)
+# --- WORLD_UPDATES: one realm of a group applies the shared world and hotfixes updates (TrinityForeverCore/ForeverDeploy#53)
 for row in "1 1 15" "0 1 3" "0 0 2" "1 0 14"; do
     read -r world auth want <<<"$row"
     d="$TMP/world-updates-$world-$auth"
