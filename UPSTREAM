@@ -1,0 +1,5 @@
+# The upstream this repository was imported from, and the commit of it last taken in (AGENTS.md, "Taking an upstream
+# release"). Move REF in the same pull request that takes a newer upstream release.
+REPO=Karrz1/ForeverCore
+BRANCH=forever
+REF=a7675fb9b7c9a8e81bc8bae207fa5f3594aa244b
