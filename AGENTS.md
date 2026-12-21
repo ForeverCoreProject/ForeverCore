@@ -9,11 +9,11 @@ This repository started as an import of [Karrz1/ForeverCore](https://github.com/
 
 | Repository | What it is | How it meets this one |
 |---|---|---|
-| [ForeverBots](https://github.com/TrinityForeverCore/ForeverBots) | The PlayerbotV2 bots module, its migrations and tests | Cloned at `src/modules/PlayerbotV2`; `BUILD_PLAYERBOT_V2=1` / the image's `BOTS=1` |
-| [BotBridge](https://github.com/TrinityForeverCore/BotBridge) | The bots' language-model chat program | Its own image; `docker/components.env` pins the commit a release ships beside the server |
+| [ForeverBots](https://github.com/ForeverCoreProject/ForeverBots) | The PlayerbotV2 bots module, its migrations and tests | Cloned at `src/modules/PlayerbotV2`; `BUILD_PLAYERBOT_V2=1` / the image's `BOTS=1` |
+| [BotBridge](https://github.com/ForeverCoreProject/BotBridge) | The bots' language-model chat program | Its own image; `docker/components.env` pins the commit a release ships beside the server |
 | ForeverBotsAddon, ForeverBotsPanel, ForeverGMPanel, … | The in-game add-ons | Their own releases; nothing of them is in the server or its image |
-| [ForeverLauncher](https://github.com/TrinityForeverCore/ForeverLauncher) | The launcher and the sign-up website | Talks to bnetserver's launcher REST and the worldserver's SOAP |
-| [ForeverDeploy](https://github.com/TrinityForeverCore/ForeverDeploy) | Runs the images on Kubernetes | Pins a release's image tags |
+| [ForeverLauncher](https://github.com/ForeverCoreProject/ForeverLauncher) | The launcher and the sign-up website | Talks to bnetserver's launcher REST and the worldserver's SOAP |
+| [ForeverDeploy](https://github.com/ForeverCoreProject/ForeverDeploy) | Runs the images on Kubernetes | Pins a release's image tags |
 
 A change that crosses a line in that table is a change to both repositories: say so in both pull requests.
 
@@ -31,7 +31,7 @@ git worktree add ../ForeverCore-sync-<version> -b sync-<version> origin/main
 cd ../ForeverCore-sync-<version>
 git diff "$(sed -n 's/^REF=//p' UPSTREAM)" karrz1/forever -- . ':!sql/old' | git apply -3 --index
 # resolve, set REF in UPSTREAM to karrz1/forever, commit, push
-gh pr create --repo TrinityForeverCore/ForeverCore --title "feat(sync): Karrz1/ForeverCore <version>"
+gh pr create --repo ForeverCoreProject/ForeverCore --title "feat(sync): Karrz1/ForeverCore <version>"
 ```
 
 - **In a conflict, upstream's version wins** for anything upstream has shipped. Keep ours only for what is ours.
@@ -61,7 +61,7 @@ a second time.
 
 - The Ubuntu, macOS and Windows workflows build every pull request with warnings as errors. **Push and let them
   build**; do not build the whole tree locally.
-- Images are built at release only (`images.yml`): `ghcr.io/trinityforevercore/worldserver`, `bnetserver`,
+- Images are built at release only (`images.yml`): `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
   `worldserver-bots`, and a deployment's ECR names where its variables are set. `docker/README.md` has the image and
   compose setup; `docker buildx build --check -f docker/Dockerfile .` checks the Dockerfile in seconds.
 - `bash docker/tests/entrypoint_test.sh` checks the entrypoint without a database (with ForeverBots cloned in, also

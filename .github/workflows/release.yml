@@ -1,7 +1,7 @@
 name: Release
 
 # The game server's releases, on main: this repository builds and publishes the images (images.yml); a deployment such
-# as TrinityForeverCore/ForeverDeploy runs them (a site's realms/<realm>/versions.env names the tag a realm runs).
+# as ForeverCoreProject/ForeverDeploy runs them (a site's realms/<realm>/versions.env names the tag a realm runs).
 #
 # 1. Every push to main updates one standing release pull request, "chore(release): release X.Y.Z": release-please reads
 #    the Conventional Commit subjects since the last release (each a squash-merged PR title, checked by pr-title.yml),

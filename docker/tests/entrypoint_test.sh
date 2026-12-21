@@ -123,7 +123,7 @@ for bad in REALM_TYPE=hardcore REALM_TYPE=PvP REALM_ID=0 REALM_ID=-1 REALM_ID=7x
     fi
 done
 
-# --- the bots' schema import names PLAYERBOT_DB (needs TrinityForeverCore/ForeverBots at src/modules/PlayerbotV2)
+# --- the bots' schema import names PLAYERBOT_DB (needs ForeverCoreProject/ForeverBots at src/modules/PlayerbotV2)
 if [ -f "$SCHEMA" ]; then
     got="$(PLAYERBOT_DB=playerbot_pvp DB_PASSWORD=x bash -c 'source "$1"; playerbot_schema_sql "$2"' _ "$ENTRYPOINT" "$SCHEMA" \
         | grep -E '^(CREATE DATABASE|USE) ' | grep -oE '`[a-z_]+`' | sort -u | tr '\n' ' ')"
@@ -195,7 +195,7 @@ checks=$((checks + 1))
 d="$TMP/badgroup"
 run_configure "$d" REALM_GROUP=0 && fail "REALM_GROUP=0 accepted"
 
-# --- WORLD_UPDATES: one realm of a group applies the shared world and hotfixes updates (TrinityForeverCore/ForeverDeploy#53)
+# --- WORLD_UPDATES: one realm of a group applies the shared world and hotfixes updates (ForeverCoreProject/ForeverDeploy#53)
 for row in "1 1 15" "0 1 3" "0 0 2" "1 0 14"; do
     read -r world auth want <<<"$row"
     d="$TMP/world-updates-$world-$auth"

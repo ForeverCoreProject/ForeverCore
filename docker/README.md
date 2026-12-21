@@ -4,11 +4,11 @@ Runs this ForeverCore checkout as a server for the **WoW Forever client (Classic
 and `bnetserver` (Battle.net login over TLS), plus a one-shot extractor for the game data. The image is compiled
 from the sources in this repository, so what you run is exactly what is checked out.
 
-The bots are a module of their own, [TrinityForeverCore/ForeverBots](https://github.com/TrinityForeverCore/ForeverBots),
+The bots are a module of their own, [ForeverCoreProject/ForeverBots](https://github.com/ForeverCoreProject/ForeverBots),
 cloned into `src/modules/PlayerbotV2` (see [Bots](#bots)); their chat program is
-[TrinityForeverCore/BotBridge](https://github.com/TrinityForeverCore/BotBridge). The players' side (the launcher, and
+[ForeverCoreProject/BotBridge](https://github.com/ForeverCoreProject/BotBridge). The players' side (the launcher, and
 the account sign-up website that runs next to this server) is
-[TrinityForeverCore/ForeverLauncher](https://github.com/TrinityForeverCore/ForeverLauncher).
+[ForeverCoreProject/ForeverLauncher](https://github.com/ForeverCoreProject/ForeverLauncher).
 
 ## Run the server
 
@@ -16,8 +16,8 @@ You need a Linux server with **Docker** and Docker Compose, 8 GB of RAM to build
 and the game client (to extract its data). Everything runs from this folder:
 
 ```sh
-git clone https://github.com/TrinityForeverCore/ForeverCore.git && cd ForeverCore
-git clone https://github.com/TrinityForeverCore/ForeverBots.git src/modules/PlayerbotV2   # the bots; skip for none
+git clone https://github.com/ForeverCoreProject/ForeverCore.git && cd ForeverCore
+git clone https://github.com/ForeverCoreProject/ForeverBots.git src/modules/PlayerbotV2   # the bots; skip for none
 cd docker
 cp .env.example .env               # passwords, PUBLIC_ADDRESS (public IP or DNS name), WOW_DIR, CLIENT_BUILD
 ./scripts/gen-certs.sh             # your own CA + server certificate (never share certs/ca/forever_root_ca.key)
@@ -49,13 +49,13 @@ docker compose attach worldserver   # leave with Ctrl+P, Ctrl+Q
 bnetaccount create mail@example.com Password
 ```
 
-Or run the [ForeverLauncher](https://github.com/TrinityForeverCore/ForeverLauncher) website for open sign-up.
+Or run the [ForeverLauncher](https://github.com/ForeverCoreProject/ForeverLauncher) website for open sign-up.
 
 ### Other ways to host it
 
-- **Kubernetes (AWS EKS, or kind locally)**: [TrinityForeverCore/ForeverDeploy](https://github.com/TrinityForeverCore/ForeverDeploy)
+- **Kubernetes (AWS EKS, or kind locally)**: [ForeverCoreProject/ForeverDeploy](https://github.com/ForeverCoreProject/ForeverDeploy)
   runs these images with Terraform and kustomize, and keeps every version and realm setting in one place.
-- **Prebuilt images**: each release publishes `ghcr.io/trinityforevercore/worldserver`, `bnetserver` and
+- **Prebuilt images**: each release publishes `ghcr.io/forevercoreproject/worldserver`, `bnetserver` and
   `worldserver-bots` at its tag (`.github/workflows/images.yml`).
 
 ## Several realms
@@ -143,7 +143,7 @@ realm's worldserver. A pick the account may not enter, or a realm that is offlin
 
 ## Bots
 
-With [ForeverBots](https://github.com/TrinityForeverCore/ForeverBots) cloned to `src/modules/PlayerbotV2`, `BOTS=1`
+With [ForeverBots](https://github.com/ForeverCoreProject/ForeverBots) cloned to `src/modules/PlayerbotV2`, `BOTS=1`
 builds its PlayerbotV2 bots into worldserver (`BOTS=0`, the default, is the plain server). The image keeps the module's
 migrations at the same place under `/src/TrinityCore`, where its runner reads them, and adds its world fixes
 (`sql/custom_world`) to the core's custom world updates. Their defaults come from `zz-forever-bots.conf` (about 220 roaming bots, auction house bot, bot raid tactics); every key is
@@ -158,9 +158,9 @@ on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
 - **Commanding bots** (`/fb` window, `.bot` commands) needs a GM account: in the worldserver console,
   `account set gmlevel <account> 3 -1`. Hired bots (Sellsword Captains beside innkeepers) work for everyone.
 - **Add-ons**: players need `ForeverBots` (and its companions) in `_forever_/Interface/AddOns`, from
-  [ForeverBotsAddon](https://github.com/TrinityForeverCore/ForeverBotsAddon)'s releases.
+  [ForeverBotsAddon](https://github.com/ForeverCoreProject/ForeverBotsAddon)'s releases.
 - **Bot chat** (`BOT_BRIDGE=1`, the default): the `bot-bridge` service runs
-  [BotBridge](https://github.com/TrinityForeverCore/BotBridge), built from that repository (`BOTBRIDGE_REF` in `.env`
+  [BotBridge](https://github.com/ForeverCoreProject/BotBridge), built from that repository (`BOTBRIDGE_REF` in `.env`
   picks a commit; default `main`; ForeverBots' `BOT_BRIDGE.md` documents the protocol): players talk to bots and bots answer and act through a language model on an
   OpenAI-style service, `BOT_BRIDGE_URL` with model `BOT_BRIDGE_MODEL` (default: Ollama on the Docker host, model
   `forevercore-bots`, which the ForeverLauncher launcher's Bots tab sets up). Without a reachable model the bots

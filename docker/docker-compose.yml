@@ -1,6 +1,6 @@
 # ForeverCore server: MySQL, worldserver, bnetserver, and the game data extractor (profile "tools").
 # Run from this folder: cp .env.example .env, ./scripts/gen-certs.sh, docker compose build, ... (README.md).
-# The account sign-up website and the launcher live in TrinityForeverCore/ForeverLauncher; its compose file joins the
+# The account sign-up website and the launcher live in ForeverCoreProject/ForeverLauncher; its compose file joins the
 # "forever" network below.
 name: forever
 
@@ -59,7 +59,7 @@ services:
       dockerfile: docker/Dockerfile
       args:
         BUILD_JOBS: ${BUILD_JOBS:-4}
-        # 1 = the bots, from TrinityForeverCore/ForeverBots cloned to src/modules/PlayerbotV2 (README, "Bots")
+        # 1 = the bots, from ForeverCoreProject/ForeverBots cloned to src/modules/PlayerbotV2 (README, "Bots")
         BOTS: ${BOTS:-0}
     image: forever-trinitycore:latest
     command: ["worldserver"]
@@ -92,10 +92,10 @@ services:
 
   # Bot chat: reads worldserver's bridge folder and asks a model on an OpenAI-style service (default: Ollama on the
   # Docker host, model "forevercore-bots", which the launcher's Bots tab sets up). Without a model, bots use fixed lines.
-  # Built from TrinityForeverCore/BotBridge (BOTBRIDGE_REF in components.env pins what a release ships).
+  # Built from ForeverCoreProject/BotBridge (BOTBRIDGE_REF in components.env pins what a release ships).
   bot-bridge:
     build:
-      context: https://github.com/TrinityForeverCore/BotBridge.git#${BOTBRIDGE_REF:-main}
+      context: https://github.com/ForeverCoreProject/BotBridge.git#${BOTBRIDGE_REF:-main}
     image: forever-bot-bridge:latest
     networks: [forever]
     restart: unless-stopped
