@@ -3,8 +3,8 @@
 #   docker build -f docker/Dockerfile --target bnetserver -t forever-bnetserver .   the login server alone
 # (docker compose does the same from docker/docker-compose.yml.)
 #
-# With the bots: clone TrinityForeverCore/ForeverBots to src/modules/PlayerbotV2 first, then add --build-arg BOTS=1.
-#   git clone https://github.com/TrinityForeverCore/ForeverBots.git src/modules/PlayerbotV2
+# With the bots: clone ForeverCoreProject/ForeverBots to src/modules/PlayerbotV2 first, then add --build-arg BOTS=1.
+#   git clone https://github.com/ForeverCoreProject/ForeverBots.git src/modules/PlayerbotV2
 #
 # Stage build:      compile worldserver + bnetserver (+ the bots' module)
 # Stage tdb:        download the Forever database release (world + hotfixes)
@@ -32,13 +32,13 @@ COPY tests/ tests/
 COPY sql/ sql/
 COPY src/ src/
 
-# BOTS=1: build the PlayerbotV2 bots into worldserver, from TrinityForeverCore/ForeverBots checked out at
+# BOTS=1: build the PlayerbotV2 bots into worldserver, from ForeverCoreProject/ForeverBots checked out at
 # src/modules/PlayerbotV2; 0 (the default) = the plain server
 ARG BOTS=0
 # The module's world fixes go where the core's updater applies custom world SQL; its own migrations
 # (sql/playerbot_v2, sql/playerbot_shared) stay in the module, where its runner and the entrypoint read them.
 RUN if [ "${BOTS}" = 1 ]; then \
-        [ -f src/modules/PlayerbotV2/CMakeLists.txt ] || { echo "BOTS=1 needs TrinityForeverCore/ForeverBots at src/modules/PlayerbotV2" >&2; exit 1; }; \
+        [ -f src/modules/PlayerbotV2/CMakeLists.txt ] || { echo "BOTS=1 needs ForeverCoreProject/ForeverBots at src/modules/PlayerbotV2" >&2; exit 1; }; \
         if [ -d src/modules/PlayerbotV2/sql/custom_world ]; then cp src/modules/PlayerbotV2/sql/custom_world/*.sql sql/custom/world/; fi; \
     fi \
     && mkdir -p /stage/modules \
@@ -113,7 +113,7 @@ RUN curl -fL --retry 3 -o tdb.7z "${TDB_URL}" \
     && ! grep -l 'DEFINER=' /tdb/*.sql \
     && ls -la /tdb
 
-# The bot bridge is built by TrinityForeverCore/BotBridge, from its own Dockerfile.
+# The bot bridge is built by ForeverCoreProject/BotBridge, from its own Dockerfile.
 
 ############################ runtime ############################
 FROM ubuntu:${UBUNTU_VERSION} AS runtime

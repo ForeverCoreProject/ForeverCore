@@ -7,14 +7,14 @@
 # Published to ghcr.io/<owner>/ (public), always:
 #   worldserver:vX.Y.Z        the plain server (it also runs bnetserver)
 #   bnetserver:vX.Y.Z         the login server alone
-#   worldserver-bots:vX.Y.Z   with the bots: TrinityForeverCore/ForeverBots at FOREVERBOTS_REF (docker/components.env)
+#   worldserver-bots:vX.Y.Z   with the bots: ForeverCoreProject/ForeverBots at FOREVERBOTS_REF (docker/components.env)
 #
 # A deployment's own ECR, when this repository has these variables (Settings > Secrets and variables > Actions >
 # Variables; ForeverDeploy's `terraform output` has them): the images that deployment runs today, under its names.
 #   AWS_ECR_PUSH_ROLE_ARN   github_actions_role_arn
 #   AWS_ACCOUNT_ID          aws_account_id
 #   AWS_REGION              optional, default us-east-1
-# Then forever-trinitycore:vX.Y.Z (worldserver-bots) and forever-bot-bridge:vX.Y.Z (TrinityForeverCore/BotBridge at
+# Then forever-trinitycore:vX.Y.Z (worldserver-bots) and forever-bot-bridge:vX.Y.Z (ForeverCoreProject/BotBridge at
 # BOTBRIDGE_REF) are pushed there too: its Kargo makes a freight only of a pair with the same tag.
 name: Images
 
@@ -89,7 +89,7 @@ jobs:
         if: matrix.bots == 1
         uses: actions/checkout@v7
         with:
-          repository: TrinityForeverCore/ForeverBots
+          repository: ForeverCoreProject/ForeverBots
           ref: ${{ steps.rev.outputs.foreverbots-ref }}
           path: src/modules/PlayerbotV2
 
@@ -132,7 +132,7 @@ jobs:
               docker tag "$GHCR/worldserver-bots:$TAG" "$ECR_REGISTRY/forever-trinitycore:$TAG"
               push "$ECR_REGISTRY/forever-trinitycore:$TAG"
               docker build -t "$ECR_REGISTRY/forever-bot-bridge:$TAG" \
-                "https://github.com/TrinityForeverCore/BotBridge.git#$BOTBRIDGE_REF"
+                "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
               push "$ECR_REGISTRY/forever-bot-bridge:$TAG"
             fi
           else
