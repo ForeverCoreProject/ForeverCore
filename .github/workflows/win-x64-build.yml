@@ -1,8 +1,15 @@
 name: Windows x64
 
 on:
+  # PRs build once (pull_request); pushes only on main, not on every PR branch too
   push:
+    branches: [main]
   pull_request:
+
+# A newer push or PR update cancels the run it supersedes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

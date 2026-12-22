@@ -1,0 +1,149 @@
+# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z), or by hand
+# (Actions > Images > Run workflow) for a tag that exists. Every image a deploy can run is a release, so the tag names
+# the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with plain `docker build`,
+# exactly as on a laptop, natively on GitHub's arm64 runner (free for public repositories): emulating the compile under
+# QEMU would take hours.
+#
+# Published to ghcr.io/<owner>/ (public), always:
+#   worldserver:vX.Y.Z        the plain server (it also runs bnetserver)
+#   bnetserver:vX.Y.Z         the login server alone
+#   worldserver-bots:vX.Y.Z   with the bots: ForeverCoreProject/ForeverBots at FOREVERBOTS_REF (docker/components.env)
+#
+# A deployment's own ECR, when this repository has these variables (Settings > Secrets and variables > Actions >
+# Variables; ForeverDeploy's `terraform output` has them): the images that deployment runs today, under its names.
+#   AWS_ECR_PUSH_ROLE_ARN   github_actions_role_arn
+#   AWS_ACCOUNT_ID          aws_account_id
+#   AWS_REGION              optional, default us-east-1
+# Then forever-trinitycore:vX.Y.Z (worldserver-bots) and forever-bot-bridge:vX.Y.Z (ForeverCoreProject/BotBridge at
+# BOTBRIDGE_REF) are pushed there too: its Kargo makes a freight only of a pair with the same tag.
+name: Images
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag: the release tag, vX.Y.Z"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag: an existing release tag, vX.Y.Z"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  ECR: ${{ vars.AWS_ECR_PUSH_ROLE_ARN != '' && vars.AWS_ACCOUNT_ID != '' }}
+
+jobs:
+  images:
+    name: ${{ matrix.name }} (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write # ghcr.io
+      id-token: write # OIDC token for the AWS role, when ECR is configured
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server
+            bots: 0
+          - name: server with bots
+            bots: 1
+    steps:
+      # The compile needs ~12 GB (sources, objects, Boost, the image layers); the standard runner image ships SDKs this
+      # build never uses. Removing them frees well over that, so no larger (paid) runner is needed.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache \
+            /usr/local/share/powershell /usr/share/swift /usr/local/share/chromium /usr/local/lib/node_modules
+          docker system prune -af >/dev/null
+          df -h /
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      # The Dockerfile leaves .git out of the build context; hand it the commit so the server's version line names it.
+      - name: Revision and pins
+        id: rev
+        run: |
+          set -eu
+          echo "hash=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git show -s --format=%ci HEAD)" >> "$GITHUB_OUTPUT"
+          for k in FOREVERBOTS_REF BOTBRIDGE_REF; do
+            v="$(sed -n "s/^${k}=//p" docker/components.env)"
+            [ -n "$v" ] || { echo "::error::docker/components.env has no $k"; exit 1; }
+            echo "$(echo "$k" | tr 'A-Z_' 'a-z-')=$v" >> "$GITHUB_OUTPUT"
+          done
+          echo "owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Bots module
+        if: matrix.bots == 1
+        uses: actions/checkout@v7
+        with:
+          repository: ForeverCoreProject/ForeverBots
+          ref: ${{ steps.rev.outputs.foreverbots-ref }}
+          path: src/modules/PlayerbotV2
+
+      - name: ghcr.io login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: AWS credentials
+        if: env.ECR == 'true' && matrix.bots == 1
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: forever-images-${{ github.run_id }}
+
+      - name: ECR login
+        if: env.ECR == 'true' && matrix.bots == 1
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        env:
+          TAG: ${{ inputs.tag }}
+          BOTS: ${{ matrix.bots }}
+          GHCR: ghcr.io/${{ steps.rev.outputs.owner }}
+          ECR_REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+          BOTBRIDGE_REF: ${{ steps.rev.outputs.botbridge-ref }}
+        run: |
+          set -eu
+          args=(--build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}"
+                --build-arg REV_BRANCH="$TAG" --build-arg BOTS="$BOTS" --build-arg BUILD_JOBS="$(nproc)" -f docker/Dockerfile)
+          pushed=()
+          push() { docker push "$1"; pushed+=("$1"); }
+          if [ "$BOTS" = 1 ]; then
+            docker build "${args[@]}" -t "$GHCR/worldserver-bots:$TAG" .
+            push "$GHCR/worldserver-bots:$TAG"
+            if [ "$ECR" = true ]; then
+              docker tag "$GHCR/worldserver-bots:$TAG" "$ECR_REGISTRY/forever-trinitycore:$TAG"
+              push "$ECR_REGISTRY/forever-trinitycore:$TAG"
+              docker build -t "$ECR_REGISTRY/forever-bot-bridge:$TAG" \
+                "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
+              push "$ECR_REGISTRY/forever-bot-bridge:$TAG"
+            fi
+          else
+            docker build "${args[@]}" -t "$GHCR/worldserver:$TAG" .
+            push "$GHCR/worldserver:$TAG"
+            # the same build, cached: only the target's own layers differ
+            docker build "${args[@]}" --target bnetserver -t "$GHCR/bnetserver:$TAG" .
+            push "$GHCR/bnetserver:$TAG"
+          fi
+          {
+            echo "### ${{ matrix.name }}: $TAG"
+            for i in "${pushed[@]}"; do echo "- $i"; done
+            if [ "$BOTS" = 1 ]; then echo "ForeverBots ${{ steps.rev.outputs.foreverbots-ref }}, BotBridge $BOTBRIDGE_REF"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
