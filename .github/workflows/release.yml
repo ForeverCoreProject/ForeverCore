@@ -6,16 +6,16 @@ name: Release
 # 1. Every push to main updates one standing release pull request, "chore(release): release X.Y.Z": release-please reads
 #    the Conventional Commit subjects since the last release (each a squash-merged PR title, checked by pr-title.yml),
 #    works out the bump and writes the version's CHANGELOG.md section.
-#    Versions are semver release candidates of the next upstream version: Karrz1/ForeverCore is at 0.1.44, so ours are
-#    0.1.44-rc.N ("versioning": "prerelease"), carried on from blairham/ForeverCore's line so a deployment's tags keep
-#    counting up, and published as GitHub prereleases named "Forever 0.1.44-rc.N". After taking an upstream release at
-#    or past that version, start the next line with a "Release-As: 0.1.45-rc.1" footer in a commit on main.
+#    Versions are plain semver releases (0.1.45, 0.1.46, ...), published as GitHub releases named "Forever 0.1.45". They
+#    went on from blairham/ForeverCore's release candidates (last 0.1.44-rc.7) with a "Release-As: 0.1.45" footer, past
+#    the v0.1.44 that upstream already tagged. To set a version by hand, put a "Release-As: X.Y.Z" footer in a commit on
+#    main.
 # 2. Merging that pull request is the release: release-please tags vX.Y.Z and creates the GitHub release, then the
 #    images job builds and pushes the release's images (images.yml).
 #
-# The release pull request is opened with GITHUB_TOKEN, so no other workflow runs on it: a check main's rules require
-# never reports there, and that pull request then merges only past the rule (an admin). It needs "Allow GitHub Actions
-# to create and approve pull requests" on (Settings > Actions > General).
+# The release pull request is opened with the organization's release App (vars.RELEASE_APP_CLIENT_ID,
+# secrets.RELEASE_APP_PRIVATE_KEY), not GITHUB_TOKEN: a pull request GITHUB_TOKEN opens runs no workflows, so main's
+# required checks would never report on it, and the organization does not let Actions open pull requests at all.
 on:
   push:
     branches: [main]
@@ -33,16 +33,23 @@ jobs:
     name: Release PR
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         with:
+          token: ${{ steps.app.outputs.token }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -51,7 +58,7 @@ jobs:
       - name: Name the release
         if: steps.release.outputs.release_created == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Forever ${TAG#v}"
 
@@ -62,7 +69,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
     uses: ./.github/workflows/images.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
