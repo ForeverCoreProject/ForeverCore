@@ -2,6 +2,9 @@
 
 Thanks for helping! A few things make a fix easy to take in:
 
+- **No Blizzard IP, ever.** A hard rule with no exceptions: never add client files, extracted client data (DBC/DB2,
+  maps, vmaps, mmaps, cameras), Blizzard art, audio, code or trademarks, or link to anything that bundles them. The
+  extractors stay; their output never goes in. Read the [policy](https://github.com/ForeverCoreProject/.github/blob/main/BLIZZARD_IP_POLICY.md). The **No Blizzard IP** check enforces it.
 - **Blizzlike only.** The fix makes the game match Blizzard's realms, or fixes the server (crash, packet, pathing,
   script). No custom items, quests or rates. Something only some servers want can be a switch in `worldserver.conf`
   that is off by default, or a module in `src/modules/`.
