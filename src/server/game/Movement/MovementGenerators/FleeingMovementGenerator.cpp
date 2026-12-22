@@ -142,6 +142,8 @@ void FleeingMovementGenerator::SetTargetLocation(Unit* owner)
     {
         _path = std::make_unique<PathGenerator>(owner);
         _path->SetPathLengthLimit(30.0f);
+        // A feared player follows this spline through any geometry and falls where it ends: keep its points on the floor.
+        _path->SetLiftOntoFloor(owner->IsPlayer());
     }
 
     bool result = _path->CalculatePath(destination.GetPositionX(), destination.GetPositionY(), destination.GetPositionZ());
