@@ -55,8 +55,8 @@ Or run the [ForeverLauncher](https://github.com/ForeverCoreProject/ForeverLaunch
 
 - **Kubernetes (AWS EKS, or kind locally)**: [ForeverCoreProject/ForeverDeploy](https://github.com/ForeverCoreProject/ForeverDeploy)
   runs these images with Terraform and kustomize, and keeps every version and realm setting in one place.
-- **Prebuilt images**: each release publishes `ghcr.io/forevercoreproject/worldserver`, `bnetserver` and
-  `worldserver-bots` at its tag (`.github/workflows/images.yml`).
+- **Prebuilt images**: each release publishes `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
+  `forever-trinitycore` (with the bots) and `forever-bot-bridge` at its tag (`.github/workflows/images.yml`).
 
 ## Several realms
 

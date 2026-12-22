@@ -62,7 +62,7 @@ a second time.
 - The Ubuntu, macOS and Windows workflows build every pull request with warnings as errors. **Push and let them
   build**; do not build the whole tree locally.
 - Images are built at release only (`images.yml`): `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
-  `worldserver-bots`, and a deployment's ECR names where its variables are set. `docker/README.md` has the image and
+  `forever-trinitycore` (with the bots) and `forever-bot-bridge`, the last two being what ForeverDeploy runs. `docker/README.md` has the image and
   compose setup; `docker buildx build --check -f docker/Dockerfile .` checks the Dockerfile in seconds.
 - `bash docker/tests/entrypoint_test.sh` checks the entrypoint without a database (with ForeverBots cloned in, also
   the bots' schema import).
