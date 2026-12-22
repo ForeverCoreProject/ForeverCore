@@ -16,6 +16,7 @@ Closes #
 
 <!-- Does it build? Checked in game? Which client build? -->
 
+- [ ] **No Blizzard IP**: no client files, extracted client data, Blizzard art, audio or code ([policy](https://github.com/ForeverCoreProject/.github/blob/main/BLIZZARD_IP_POLICY.md))
 - [ ] Builds
 - [ ] Tested in game
 - [ ] SQL files are safe to run twice
