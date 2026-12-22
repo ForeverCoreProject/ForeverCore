@@ -24,6 +24,7 @@ EndScriptData */
 
 #include "ScriptMgr.h"
 #include "AccountMgr.h"
+#include "Base64.h"
 #include "CharacterCache.h"
 #include "Chat.h"
 #include "ChatCommand.h"
@@ -57,6 +58,8 @@ public:
         static ChatCommandTable pdumpCommandTable =
         {
             { "copy",          HandlePDumpCopyCommand,               rbac::RBAC_PERM_COMMAND_PDUMP_COPY,                Console::Yes },
+            { "export",        HandlePDumpExportCommand,             rbac::RBAC_PERM_COMMAND_PDUMP_WRITE,               Console::Yes },
+            { "import",        HandlePDumpImportCommand,             rbac::RBAC_PERM_COMMAND_PDUMP_LOAD,                Console::Yes },
             { "load",          HandlePDumpLoadCommand,               rbac::RBAC_PERM_COMMAND_PDUMP_LOAD,                Console::Yes },
             { "write",         HandlePDumpWriteCommand,              rbac::RBAC_PERM_COMMAND_PDUMP_WRITE,               Console::Yes },
         };
@@ -1031,6 +1034,73 @@ public:
         handler->PSendSysMessage(LANG_COMMAND_IMPORT_SUCCESS);
 
         return true;
+    }
+
+    // .pdump export and .pdump import move a character between realms that share no file system (one realm's world
+    // server to another's, through SOAP): the dump travels in the command's answer and argument, as one base64 line,
+    // and each server makes its own GUIDs, as .pdump copy does.
+    static constexpr std::string_view PDumpExportPrefix = "PDUMP ";
+
+    static bool HandlePDumpExportCommand(ChatHandler* handler, PlayerIdentifier player)
+    {
+        // an online character's rows are behind what the server holds of it
+        if (player.IsConnected())
+        {
+            handler->SendSysMessage(LANG_COMMAND_EXPORT_FAILED);
+            handler->SendSysMessage("The character is online: log it out first.");
+            handler->SetSentErrorMessage(true);
+            return false;
+        }
+
+        std::string dump;
+        switch (PlayerDumpWriter().WriteDumpToString(dump, player.GetGUID().GetCounter()))
+        {
+            case DUMP_SUCCESS:
+                break;
+            case DUMP_CHARACTER_DELETED:
+                handler->PSendSysMessage(LANG_COMMAND_EXPORT_DELETED_CHAR);
+                handler->SetSentErrorMessage(true);
+                return false;
+            default:
+                handler->PSendSysMessage(LANG_COMMAND_EXPORT_FAILED);
+                handler->SetSentErrorMessage(true);
+                return false;
+        }
+
+        std::string line(PDumpExportPrefix);
+        line += Trinity::Encoding::Base64::Encode(std::vector<uint8>(dump.begin(), dump.end()));
+        handler->SendSysMessage(line);
+        return true;
+    }
+
+    static bool HandlePDumpImportCommand(ChatHandler* handler, std::string encoded, AccountIdentifier account, Optional<std::string_view> characterName, Optional<ObjectGuid::LowType> characterGUID)
+    {
+        std::string name;
+        if (!ValidatePDumpTarget(handler, name, characterName, characterGUID))
+            return false;
+
+        Optional<std::vector<uint8>> decoded = Trinity::Encoding::Base64::Decode(encoded);
+        if (!decoded)
+        {
+            handler->PSendSysMessage(LANG_COMMAND_IMPORT_FAILED);
+            handler->SetSentErrorMessage(true);
+            return false;
+        }
+
+        switch (PlayerDumpReader().LoadDumpFromString(std::string(decoded->begin(), decoded->end()), account, name, characterGUID.value_or(0)))
+        {
+            case DUMP_SUCCESS:
+                handler->PSendSysMessage(LANG_COMMAND_IMPORT_SUCCESS);
+                return true;
+            case DUMP_TOO_MANY_CHARS:
+                handler->PSendSysMessage(LANG_ACCOUNT_CHARACTER_LIST_FULL, account.GetName().c_str(), account.GetID());
+                break;
+            default:
+                handler->PSendSysMessage(LANG_COMMAND_IMPORT_FAILED);
+                break;
+        }
+        handler->SetSentErrorMessage(true);
+        return false;
     }
 
     static bool HandlePDumpLoadCommand(ChatHandler* handler, std::string fileName, AccountIdentifier account, Optional<std::string_view> characterName, Optional<ObjectGuid::LowType> characterGUID)

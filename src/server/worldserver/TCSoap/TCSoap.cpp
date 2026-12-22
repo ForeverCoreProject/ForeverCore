@@ -114,7 +114,12 @@ int ns1__executeCommand(soap* soap, char* command, char** result)
     if (!command || !*command)
         return soap_sender_fault(soap, "Command can not be empty", "The supplied command was an empty string");
 
-    TC_LOG_INFO("network.soap", "Received command '{}'", command);
+    // a .pdump import carries a whole character: log its start, not the hundreds of kilobytes after it
+    std::string_view logged(command);
+    if (logged.size() > 200)
+        TC_LOG_INFO("network.soap", "Received command '{}...' ({} bytes)", logged.substr(0, 200), logged.size());
+    else
+        TC_LOG_INFO("network.soap", "Received command '{}'", logged);
     SOAPCommand connection;
 
     // commands are executed in the world thread. We have to wait for them to be completed
