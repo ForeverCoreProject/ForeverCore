@@ -1,0 +1,21 @@
+# Changelog
+
+## [0.1.45](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.44-rc.7...v0.1.45) (2026-12-23)
+
+
+### Added
+
+* **bots:** carry the bot fixes from blairham/ForeverCore (ForeverBots[#2](https://github.com/ForeverCoreProject/ForeverCore/issues/2)) ([#17](https://github.com/ForeverCoreProject/ForeverCore/issues/17)) ([625eb99](https://github.com/ForeverCoreProject/ForeverCore/commit/625eb992b5d64083a97a2875a245dfa92e86a3e1))
+* **docker:** images and releases built from the split repositories ([#10](https://github.com/ForeverCoreProject/ForeverCore/issues/10)) ([f44e8b0](https://github.com/ForeverCoreProject/ForeverCore/commit/f44e8b0013c56cb7c4dc3c12cdd68ed974d32318))
+* the server fixes from blairham/ForeverCore ([#4](https://github.com/ForeverCoreProject/ForeverCore/issues/4)) ([91ac3dc](https://github.com/ForeverCoreProject/ForeverCore/commit/91ac3dc469d32098088e9aebc00874485de25eb8))
+
+
+### Fixed
+
+* **bots:** pin ForeverBots past the session-api change ([#19](https://github.com/ForeverCoreProject/ForeverCore/issues/19)) ([b1c5009](https://github.com/ForeverCoreProject/ForeverCore/commit/b1c5009c8243dabf5d0b9d1d61ec89d948f6c658))
+* **ci,build:** Windows finds MySQL on PATH, and pet spirit regen builds with warnings as errors ([#3](https://github.com/ForeverCoreProject/ForeverCore/issues/3)) ([7132bd1](https://github.com/ForeverCoreProject/ForeverCore/commit/7132bd1becbfa2da8a66e252008b6e6d193143f5))
+
+
+### CI
+
+* **release:** plain versions from 0.1.45, released by the App, images on GHCR only ([#11](https://github.com/ForeverCoreProject/ForeverCore/issues/11)) ([049ba59](https://github.com/ForeverCoreProject/ForeverCore/commit/049ba59bb2efb9049d3361ddecd710e79d40f1ba))
