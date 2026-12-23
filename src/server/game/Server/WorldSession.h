@@ -50,12 +50,6 @@ class Unit;
 class WorldPacket;
 class WorldSession;
 
-namespace Playerbot {
-    class BotSession;
-    namespace V2 {
-        class BotSession;
-    }
-}
 class WorldSocket;
 struct AuctionPosting;
 struct BlackMarketTemplate;
@@ -1102,7 +1096,7 @@ class TC_GAME_API WorldSession
 
         void LogoutPlayer(bool save);
         void KickPlayer(std::string_view reason);
-        // True once a kick was requested; a headless bot session has no socket to observe the close.
+        // True once a kick was requested; a session without a socket has no close to observe it by.
         bool IsKickRequested() const { return forceExit.load(std::memory_order_relaxed); }
         // Returns true if all contained hyperlinks are valid
         // May kick player on false depending on world config (handler should abort)
@@ -2037,9 +2031,15 @@ class TC_GAME_API WorldSession
         TransactionCallback& AddTransactionCallback(TransactionCallback&& callback);
         SQLQueryHolderCallback& AddQueryHolderCallback(SQLQueryHolderCallback&& callback);
 
-    private:
+    protected:
+        // For a session without a socket (a subclass that drives itself instead of World::UpdateSessions): it runs the
+        // async callbacks, starts a login with the character's guid and asks for its own kick, which KickPlayer only
+        // records when a socket is open.
         void ProcessQueryCallbacks();
+        void SetPlayerLoading(ObjectGuid guid) { m_playerLoading = guid; }
+        void RequestKick() { forceExit = true; }
 
+    private:
         QueryCallbackProcessor _queryProcessor;
 
         // Classic 1.60: SMSG_REGIONWIDE_CHARACTER_MAIL_DATA waits until the character list is shown (HandleCharEnum)
@@ -2058,8 +2058,6 @@ class TC_GAME_API WorldSession
         AsyncCallbackProcessor<SQLQueryHolderCallback> _queryHolderProcessor;
 
     friend class World;
-    friend class Playerbot::BotSession;
-    friend class Playerbot::V2::BotSession;
     protected:
         class DosProtection
         {
