@@ -11,15 +11,32 @@
 #   forever-bot-bridge:vX.Y.Z    ForeverCoreProject/BotBridge at BOTBRIDGE_REF
 # The last two are what ForeverDeploy runs (SITE_REGISTRY=ghcr.io/forevercoreproject): a site's Kargo makes a freight
 # only of a forever-trinitycore and forever-bot-bridge with the same tag.
+#
+# pr-images.yml calls it too, for a pull request labelled ltr: with `ref` (the PR head) and `pr: true` it builds only
+# forever-trinitycore (the LTR runs it as world server and login; bot-bridge stays at its pin), tagged `tag`
+# (pr-<n>-<sha7>, one per commit) and `extra_tag` (pr-<n>, the latest). Neither is SemVer, so Kargo never makes
+# freight of them.
 name: Images
 
 on:
   workflow_call:
     inputs:
       tag:
-        description: "Image tag: the release tag, vX.Y.Z"
+        description: "Image tag: the release tag, vX.Y.Z (or a pull request's pr-<n>-<sha7>)"
         type: string
         required: true
+      ref:
+        description: "Commit to build; the tag when empty"
+        type: string
+        default: ""
+      extra_tag:
+        description: "A second tag for the same image (a pull request's pr-<n>)"
+        type: string
+        default: ""
+      pr:
+        description: "A pull request's build: forever-trinitycore alone"
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -41,11 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: server
-            bots: 0
-          - name: server with bots
-            bots: 1
+        # a pull request's build is the bots' server alone; a release builds both
+        include: ${{ fromJSON(inputs.pr && '[{"name":"server with bots","bots":1}]' || '[{"name":"server","bots":0},{"name":"server with bots","bots":1}]') }}
     steps:
       # The compile needs ~12 GB (sources, objects, Boost, the image layers); the standard runner image ships SDKs this
       # build never uses. Removing them frees well over that, so no larger (paid) runner is needed.
@@ -59,7 +73,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.ref || inputs.tag }}
 
       # The Dockerfile leaves .git out of the build context; hand it the commit so the server's version line names it.
       - name: Revision and pins
@@ -93,9 +107,12 @@ jobs:
       - name: Build and push
         env:
           TAG: ${{ inputs.tag }}
+          EXTRA_TAG: ${{ inputs.extra_tag }}
+          PR: ${{ inputs.pr }}
           BOTS: ${{ matrix.bots }}
           GHCR: ghcr.io/${{ steps.rev.outputs.owner }}
           BOTBRIDGE_REF: ${{ steps.rev.outputs.botbridge-ref }}
+          FOREVERBOTS_REF: ${{ steps.rev.outputs.foreverbots-ref }}
         run: |
           set -eu
           args=(--build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}"
@@ -105,9 +122,16 @@ jobs:
           if [ "$BOTS" = 1 ]; then
             docker build "${args[@]}" -t "$GHCR/forever-trinitycore:$TAG" .
             push "$GHCR/forever-trinitycore:$TAG"
-            docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-              -t "$GHCR/forever-bot-bridge:$TAG" "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
-            push "$GHCR/forever-bot-bridge:$TAG"
+            if [ -n "$EXTRA_TAG" ]; then
+              docker tag "$GHCR/forever-trinitycore:$TAG" "$GHCR/forever-trinitycore:$EXTRA_TAG"
+              push "$GHCR/forever-trinitycore:$EXTRA_TAG"
+            fi
+            # a pull request leaves bot-bridge at its pin
+            if [ "$PR" != true ]; then
+              docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+                -t "$GHCR/forever-bot-bridge:$TAG" "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
+              push "$GHCR/forever-bot-bridge:$TAG"
+            fi
           else
             docker build "${args[@]}" -t "$GHCR/worldserver:$TAG" .
             push "$GHCR/worldserver:$TAG"
@@ -118,5 +142,6 @@ jobs:
           {
             echo "### ${{ matrix.name }}: $TAG"
             for i in "${pushed[@]}"; do echo "- $i"; done
-            if [ "$BOTS" = 1 ]; then echo "ForeverBots ${{ steps.rev.outputs.foreverbots-ref }}, BotBridge $BOTBRIDGE_REF"; fi
+            if [ "$PR" = true ]; then echo "Run it on the LTR (ForeverDeploy): make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=$TAG"; fi
+            if [ "$BOTS" = 1 ]; then echo "ForeverBots $FOREVERBOTS_REF, BotBridge $BOTBRIDGE_REF"; fi
           } >> "$GITHUB_STEP_SUMMARY"

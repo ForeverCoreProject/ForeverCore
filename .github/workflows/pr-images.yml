@@ -1,0 +1,72 @@
+# A pull request's server image, to try it on the LTR before it is merged and released. Label the pull request `ltr`:
+# this builds forever-trinitycore from its head (images.yml, `pr: true`) and pushes it to GHCR as
+#   forever-trinitycore:pr-<n>-<sha7>   this commit's build: one tag per commit, since the kind nodes pull
+#                                       IfNotPresent and would keep running an old image under a reused tag
+#   forever-trinitycore:pr-<n>          the pull request's latest build
+# and builds again on each push while the label is on. Run it on the LTR from ForeverDeploy:
+#   make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=pr-<n>-<sha7>
+# Neither tag is SemVer, so Kargo never makes freight of it: PTR and live run only releases (release.yml).
+# Pull requests from forks are not built: their GITHUB_TOKEN cannot push packages, and their code is not ours to publish.
+# By hand: Actions > PR images > Run workflow, with the pull request's number.
+name: PR images
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve
+    # labelled ltr just now, or pushed to while it carries the label; never a fork's
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.label.name == 'ltr' ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ltr'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ref: ${{ steps.pr.outputs.ref }}
+      tag: ${{ steps.pr.outputs.tag }}
+      extra_tag: ${{ steps.pr.outputs.extra_tag }}
+    steps:
+      - name: Pull request head
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -eu
+          read -r sha repo state < <(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"\(.head.sha) \(.head.repo.full_name) \(.state)"')
+          [ "$repo" = "$GITHUB_REPOSITORY" ] || { echo "::error::#$PR is from $repo, a fork: not built"; exit 1; }
+          [ "$state" = open ] || { echo "::error::#$PR is $state"; exit 1; }
+          { echo "ref=$sha"; echo "tag=pr-$PR-${sha:0:7}"; echo "extra_tag=pr-$PR"; } >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Images
+    needs: resolve
+    # On the build alone, not the workflow: a run for another label (its resolve skipped) would otherwise cancel a
+    # running build. A newer push to the same pull request cancels the older build.
+    concurrency:
+      group: pr-images-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      tag: ${{ needs.resolve.outputs.tag }}
+      ref: ${{ needs.resolve.outputs.ref }}
+      extra_tag: ${{ needs.resolve.outputs.extra_tag }}
+      pr: true
