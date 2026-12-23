@@ -1,7 +1,7 @@
 # A pull request's server image, to try it on the LTR before it is merged and released. Label the pull request `ltr`:
 # this builds forever-trinitycore from its head (images.yml, `pr: true`) and pushes it to GHCR as
-#   forever-trinitycore:pr-<n>-<sha7>   this commit's build, never moved (the kind nodes pull IfNotPresent, so a tag
-#                                       that moved would keep running the old image)
+#   forever-trinitycore:pr-<n>-<sha7>   this commit's build: one tag per commit, since the kind nodes pull
+#                                       IfNotPresent and would keep running an old image under a reused tag
 #   forever-trinitycore:pr-<n>          the pull request's latest build
 # and builds again on each push while the label is on. Run it on the LTR from ForeverDeploy:
 #   make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=pr-<n>-<sha7>
@@ -22,10 +22,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pr-images-${{ github.event.pull_request.number || inputs.pr }}
-  cancel-in-progress: true
 
 jobs:
   resolve:
@@ -60,6 +56,11 @@ jobs:
   images:
     name: Images
     needs: resolve
+    # On the build alone, not the workflow: a run for another label (its resolve skipped) would otherwise cancel a
+    # running build. A newer push to the same pull request cancels the older build.
+    concurrency:
+      group: pr-images-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: write

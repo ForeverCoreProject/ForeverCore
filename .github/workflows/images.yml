@@ -14,7 +14,7 @@
 #
 # pr-images.yml calls it too, for a pull request labelled ltr: with `ref` (the PR head) and `pr: true` it builds only
 # forever-trinitycore (the LTR runs it as world server and login; bot-bridge stays at its pin), tagged `tag`
-# (pr-<n>-<sha7>, which never changes) and `extra_tag` (pr-<n>, the latest). Neither is SemVer, so Kargo never makes
+# (pr-<n>-<sha7>, one per commit) and `extra_tag` (pr-<n>, the latest). Neither is SemVer, so Kargo never makes
 # freight of them.
 name: Images
 
@@ -112,6 +112,7 @@ jobs:
           BOTS: ${{ matrix.bots }}
           GHCR: ghcr.io/${{ steps.rev.outputs.owner }}
           BOTBRIDGE_REF: ${{ steps.rev.outputs.botbridge-ref }}
+          FOREVERBOTS_REF: ${{ steps.rev.outputs.foreverbots-ref }}
         run: |
           set -eu
           args=(--build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}"
@@ -142,5 +143,5 @@ jobs:
             echo "### ${{ matrix.name }}: $TAG"
             for i in "${pushed[@]}"; do echo "- $i"; done
             if [ "$PR" = true ]; then echo "Run it on the LTR (ForeverDeploy): make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=$TAG"; fi
-            if [ "$BOTS" = 1 ]; then echo "ForeverBots ${{ steps.rev.outputs.foreverbots-ref }}, BotBridge $BOTBRIDGE_REF"; fi
+            if [ "$BOTS" = 1 ]; then echo "ForeverBots $FOREVERBOTS_REF, BotBridge $BOTBRIDGE_REF"; fi
           } >> "$GITHUB_STEP_SUMMARY"
