@@ -62,6 +62,9 @@ ARG REV_BRANCH=
 # In CI the cache is carried between runs (images.yml, buildkit-cache-dance), which passes a smaller CCACHE_MAXSIZE to
 # fit GitHub's cache.
 ARG CCACHE_MAXSIZE=15G
+# CCACHE_EVICT=1 (CI): after the build, drop every cached object this build did not use, so a saved cache does not
+# carry stale objects forward. Off by default: a local builder keeps everything up to CCACHE_MAXSIZE.
+ARG CCACHE_EVICT=0
 ENV CCACHE_DIR=/root/.ccache \
     CCACHE_BASEDIR=/src/TrinityCore \
     CCACHE_MAXSIZE=${CCACHE_MAXSIZE} \
@@ -69,7 +72,8 @@ ENV CCACHE_DIR=/root/.ccache \
     CCACHE_SLOPPINESS=include_file_ctime,include_file_mtime,time_macros
 WORKDIR /src/TrinityCore/build
 RUN --mount=type=cache,id=forevercore-ccache,target=/root/.ccache \
-    cmake .. \
+    date +%s > /src/TrinityCore/build/.ccache-start \
+    && cmake .. \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/opt/trinitycore \
         -DTOOLS=${TOOLS} \
@@ -95,7 +99,10 @@ RUN --mount=type=cache,id=forevercore-ccache,target=/root/.ccache \
         /src/TrinityCore/dep/CascLib/src/common/FileStream.cpp \
     && grep -q "errno == EROFS" /src/TrinityCore/dep/CascLib/src/common/FileStream.cpp \
     && make -j"${BUILD_JOBS}" \
-    && make install
+    && make install \
+    && if [ "${CCACHE_EVICT}" = 1 ]; then \
+           ccache --evict-older-than "$(( $(date +%s) - $(cat /src/TrinityCore/build/.ccache-start) ))s" && ccache -s; \
+       fi
 
 ############################ database release ############################
 FROM ubuntu:${UBUNTU_VERSION} AS tdb

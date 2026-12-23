@@ -65,10 +65,11 @@ jobs:
     name: Images
     needs: resolve
     # On the build alone, not the workflow: a run for another label (its resolve skipped) would otherwise cancel a
-    # running build. A newer push to the same pull request cancels the older build.
+    # running build. A newer push to the same pull request cancels the older build; main's builds queue instead,
+    # since a cancelled build saves no compiler cache and main's is the one every pull request starts from.
     concurrency:
       group: pr-images-${{ github.event.pull_request.number || inputs.pr || 'main' }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event_name != 'push' }}
     permissions:
       contents: read
       packages: write
