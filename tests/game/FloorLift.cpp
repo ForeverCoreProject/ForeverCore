@@ -18,6 +18,9 @@
 
 #include "../../src/server/game/Movement/FloorLift.h"
 
+#include <utility>
+#include <vector>
+
 using namespace FloorLift;
 
 namespace
@@ -52,4 +55,80 @@ TEST_CASE("The search cannot reach the least clearance a navmesh polygon has und
     STATIC_REQUIRE(SearchRise < AgentHeight);
     // Yet it reaches below Z_OFFSET_FIND_HEIGHT (0.5), the depth the usual ground snap already covers.
     STATIC_REQUIRE(SearchRise > 0.5f);
+}
+
+namespace
+{
+// A run's end, seen from where it starts, over a world of horizontal surfaces at the end's (x, y), each either seen from the
+// start or behind rock. heightBelow gives the highest surface at or under z within maxSearchDist, as VMapManager::getHeight does.
+struct RunEnd
+{
+    std::vector<std::pair<float, bool>> surfaces;   // height, seen from the start
+    bool endSeen = false;                           // the end at its own height (on a floor, or under one)
+    float endZ = 0.0f;
+
+    float HeightBelow(float z, float maxSearchDist) const
+    {
+        float best = NoFloor;
+        for (auto const& [surfaceZ, seen] : surfaces)
+            if (surfaceZ <= z && surfaceZ >= z - maxSearchDist && surfaceZ > best)
+                best = surfaceZ;
+        return best;
+    }
+
+    bool Sees(float z) const
+    {
+        if (z == endZ)
+            return endSeen;
+        for (auto const& [surfaceZ, seen] : surfaces)
+            if (surfaceZ == z)
+                return seen;
+        return false;
+    }
+
+    float Lift(float startZ, float run)
+    {
+        return RunEndZ(startZ, endZ, run, [this](float z, float d) { return HeightBelow(z, d); }, [this](float z) { return Sees(z); });
+    }
+};
+}
+
+TEST_CASE("A fear run up Onyxia's bowl ends on the floor, not under it", "[FloorLift]")
+{
+    // The run starts at -86.0 and keeps that height; 18 yards on the floor has risen to -81.5, 4.5 yards above the end.
+    RunEnd end{ { { -81.5f, true } }, false, -86.0f };
+    CHECK(end.Lift(-86.0f, 18.0f) == -81.5f);
+}
+
+TEST_CASE("An end the runner sees keeps its height, even under a surface it also sees", "[FloorLift]")
+{
+    // On a lower floor under a balcony: the end is on the floor already.
+    RunEnd end{ { { -80.0f, true } }, true, -86.0f };
+    CHECK(end.Lift(-84.0f, 12.0f) == -86.0f);
+}
+
+TEST_CASE("A ceiling over the end is passed over for the floor under it", "[FloorLift]")
+{
+    // The search starts inside the rock: the first surface down is the cave's ceiling, behind rock from the start.
+    RunEnd end{ { { -76.0f, false }, { -83.0f, true } }, false, -86.0f };
+    CHECK(end.Lift(-86.0f, 20.0f) == -83.0f);
+}
+
+TEST_CASE("A floor higher than a walkable slope climbs over the run is not taken", "[FloorLift]")
+{
+    // 2 yards of run climb at most 2 * tan(55 degrees) = 2.86 yards: a ledge 4 yards up is not where the run went.
+    RunEnd end{ { { -82.0f, true } }, false, -86.0f };
+    CHECK(end.Lift(-86.0f, 2.0f) == -86.0f);
+    CHECK(RunRise(2.0f) == Catch::Approx(2.856f).margin(0.01f));
+    CHECK(RunRise(100.0f) == MaxRunRise);
+    CHECK(RunRise(-1.0f) == 0.0f);
+}
+
+TEST_CASE("No floor seen above the end leaves it where it is", "[FloorLift]")
+{
+    RunEnd none{ {}, false, -86.0f };
+    CHECK(none.Lift(-86.0f, 20.0f) == -86.0f);
+    // only surfaces behind rock: an upper level and a ceiling
+    RunEnd hidden{ { { -78.0f, false }, { -82.0f, false } }, false, -86.0f };
+    CHECK(hidden.Lift(-86.0f, 20.0f) == -86.0f);
 }
