@@ -9,7 +9,8 @@
 # Every push to main is built the same way, as forever-trinitycore:main-<sha7> and :main (main's latest). That keeps
 # main's compiler cache warm (images.yml), which a pull request's first build starts from, and lets the LTR run main.
 # Pull requests from forks are not built: their GITHUB_TOKEN cannot push packages, and their code is not ours to publish.
-# By hand: Actions > PR images > Run workflow, with the pull request's number.
+# To build again, remove the label and add it back. There is no by-hand trigger: it would run in main's context and
+# save a compiler cache from a ref of its choosing where releases restore from (images.yml).
 name: PR images
 
 on:
@@ -17,12 +18,6 @@ on:
     types: [labeled, synchronize, reopened]
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: "Pull request number"
-        type: number
-        required: true
 
 permissions:
   contents: read
@@ -32,7 +27,7 @@ jobs:
     name: Resolve
     # labelled ltr just now, or pushed to while it carries the label; never a fork's
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
+      github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.label.name == 'ltr' ||
         (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ltr'))))
@@ -49,7 +44,7 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -eu
           if [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -68,7 +63,7 @@ jobs:
     # running build. A newer push to the same pull request cancels the older build; main's builds queue instead,
     # since a cancelled build saves no compiler cache and main's is the one every pull request starts from.
     concurrency:
-      group: pr-images-${{ github.event.pull_request.number || inputs.pr || 'main' }}
+      group: pr-images-${{ github.event.pull_request.number || 'main' }}
       cancel-in-progress: ${{ github.event_name != 'push' }}
     permissions:
       contents: read

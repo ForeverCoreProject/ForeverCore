@@ -1,6 +1,7 @@
-# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z), or by hand
-# (Actions > Images > Run workflow) for a tag that exists. Every image a deploy can run is a release, so the tag names
-# the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with `docker buildx build`,
+# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z); to build a
+# release's images again, re-run that release run's Images job. There is no by-hand trigger: a run of a ref of its
+# choosing would save its compiler cache where releases restore from (see "ccache" below). Every image a deploy can
+# run is a release, so the tag names the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with `docker buildx build`,
 # exactly as on a laptop, natively on GitHub's arm64 runner (free for public repositories): emulating the compile under
 # QEMU would take hours.
 #
@@ -37,12 +38,6 @@ on:
         description: "A pull request's or main's build: forever-trinitycore alone, without the map tools"
         type: boolean
         default: false
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Image tag: an existing release tag, vX.Y.Z"
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -107,20 +102,9 @@ jobs:
         id: buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # A by-hand run (workflow_dispatch) builds a ref of its choosing in main's cache scope, from which releases restore,
-      # so it only restores (actions/cache/restore has no save step); every other run restores and saves.
       - name: ccache
         id: ccache
-        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache@v6
-        with:
-          path: ccache
-          key: image-ccache-bots${{ matrix.bots }}-${{ github.sha }}
-          restore-keys: image-ccache-bots${{ matrix.bots }}-
-
-      - name: ccache (restore only)
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/cache/restore@v6
         with:
           path: ccache
           key: image-ccache-bots${{ matrix.bots }}-${{ github.sha }}
@@ -133,8 +117,8 @@ jobs:
           cache-map: |
             { "ccache": { "target": "/root/.ccache", "id": "forevercore-ccache" } }
           utility-image: ghcr.io/containerd/busybox@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
-          # nothing to save after a by-hand run (restore only), nor after an exact hit (already saved)
-          skip-extraction: ${{ steps.ccache.outputs.cache-hit == 'true' || github.event_name == 'workflow_dispatch' }}
+          # nothing to save after an exact hit (already saved)
+          skip-extraction: ${{ steps.ccache.outputs.cache-hit }}
 
       - name: ghcr.io login
         uses: docker/login-action@v3
