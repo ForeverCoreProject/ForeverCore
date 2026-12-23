@@ -107,9 +107,20 @@ jobs:
         id: buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # A by-hand run (workflow_dispatch) builds a ref of its choosing in main's cache scope, from which releases restore,
+      # so it only restores (actions/cache/restore has no save step); every other run restores and saves.
       - name: ccache
         id: ccache
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache@v6
+        with:
+          path: ccache
+          key: image-ccache-bots${{ matrix.bots }}-${{ github.sha }}
+          restore-keys: image-ccache-bots${{ matrix.bots }}-
+
+      - name: ccache (restore only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/cache/restore@v6
         with:
           path: ccache
           key: image-ccache-bots${{ matrix.bots }}-${{ github.sha }}
@@ -122,8 +133,7 @@ jobs:
           cache-map: |
             { "ccache": { "target": "/root/.ccache", "id": "forevercore-ccache" } }
           utility-image: ghcr.io/containerd/busybox@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
-          # A by-hand run (workflow_dispatch) restores but never saves: it builds a ref of its choosing, and would save
-          # under main's scope, from which releases restore. With nothing extracted, actions/cache has nothing to save.
+          # nothing to save after a by-hand run (restore only), nor after an exact hit (already saved)
           skip-extraction: ${{ steps.ccache.outputs.cache-hit == 'true' || github.event_name == 'workflow_dispatch' }}
 
       - name: ghcr.io login
