@@ -1,6 +1,7 @@
-# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z), or by hand
-# (Actions > Images > Run workflow) for a tag that exists. Every image a deploy can run is a release, so the tag names
-# the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with plain `docker build`,
+# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z); to build a
+# release's images again, re-run that release run's Images job. There is no by-hand trigger: a run of a ref of its
+# choosing would save its compiler cache where releases restore from (see "ccache" below). Every image a deploy can
+# run is a release, so the tag names the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with `docker buildx build`,
 # exactly as on a laptop, natively on GitHub's arm64 runner (free for public repositories): emulating the compile under
 # QEMU would take hours.
 #
@@ -12,9 +13,9 @@
 # The last two are what ForeverDeploy runs (SITE_REGISTRY=ghcr.io/forevercoreproject): a site's Kargo makes a freight
 # only of a forever-trinitycore and forever-bot-bridge with the same tag.
 #
-# pr-images.yml calls it too, for a pull request labelled ltr: with `ref` (the PR head) and `pr: true` it builds only
-# forever-trinitycore (the LTR runs it as world server and login; bot-bridge stays at its pin), tagged `tag`
-# (pr-<n>-<sha7>, one per commit) and `extra_tag` (pr-<n>, the latest). Neither is SemVer, so Kargo never makes
+# pr-images.yml calls it too, for a pull request labelled ltr and for every push to main: with `ref` and `pr: true` it
+# builds only forever-trinitycore (the LTR runs it as world server and login; bot-bridge stays at its pin), tagged `tag`
+# (pr-<n>-<sha7> or main-<sha7>, one per commit) and `extra_tag` (pr-<n> or main, the latest). Neither is SemVer, so Kargo never makes
 # freight of them.
 name: Images
 
@@ -22,7 +23,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: "Image tag: the release tag, vX.Y.Z (or a pull request's pr-<n>-<sha7>)"
+        description: "Image tag: the release tag, vX.Y.Z (or pr-images.yml's pr-<n>-<sha7>, main-<sha7>)"
         type: string
         required: true
       ref:
@@ -30,19 +31,13 @@ on:
         type: string
         default: ""
       extra_tag:
-        description: "A second tag for the same image (a pull request's pr-<n>)"
+        description: "A second tag for the same image (pr-images.yml's pr-<n> or main)"
         type: string
         default: ""
       pr:
-        description: "A pull request's build: forever-trinitycore alone"
+        description: "A pull request's or main's build: forever-trinitycore alone, without the map tools"
         type: boolean
         default: false
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Image tag: an existing release tag, vX.Y.Z"
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -97,6 +92,34 @@ jobs:
           ref: ${{ steps.rev.outputs.foreverbots-ref }}
           path: src/modules/PlayerbotV2
 
+      # The Dockerfile keeps compiled objects in a BuildKit cache mount (forevercore-ccache), which on a fresh runner is
+      # empty: every build would compile the whole server. It is carried between runs instead: actions/cache keeps it
+      # (a run restores its own branch's latest, else main's, which pr-images.yml builds on every push to main), and
+      # buildkit-cache-dance moves it into the builder before the build and out after it. So a pull request recompiles
+      # only what it changed. The Dockerfile drops what a build did not use (CCACHE_EVICT=1) and caps it at
+      # CCACHE_MAXSIZE, so each saved cache is about one build's objects, in the repository's 10 GB of GitHub cache.
+      - name: Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: ccache
+        id: ccache
+        uses: actions/cache@v6
+        with:
+          path: ccache
+          key: image-ccache-bots${{ matrix.bots }}-${{ github.sha }}
+          restore-keys: image-ccache-bots${{ matrix.bots }}-
+
+      - name: ccache into the builder
+        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          cache-map: |
+            { "ccache": { "target": "/root/.ccache", "id": "forevercore-ccache" } }
+          utility-image: ghcr.io/containerd/busybox@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
+          # nothing to save after an exact hit (already saved)
+          skip-extraction: ${{ steps.ccache.outputs.cache-hit }}
+
       - name: ghcr.io login
         uses: docker/login-action@v3
         with:
@@ -115,12 +138,14 @@ jobs:
           FOREVERBOTS_REF: ${{ steps.rev.outputs.foreverbots-ref }}
         run: |
           set -eu
-          args=(--build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}"
+          # TOOLS=0 for a pull request's or main's build: the LTR takes its game data from S3, never from the extractors
+          tools=1; [ "$PR" = true ] && tools=0
+          args=(--load --build-arg CCACHE_MAXSIZE=3G --build-arg CCACHE_EVICT=1 --build-arg TOOLS="$tools" --build-arg REV_HASH="${{ steps.rev.outputs.hash }}" --build-arg REV_DATE="${{ steps.rev.outputs.date }}"
                 --build-arg REV_BRANCH="$TAG" --build-arg BOTS="$BOTS" --build-arg BUILD_JOBS="$(nproc)" -f docker/Dockerfile)
           pushed=()
           push() { docker push "$1"; pushed+=("$1"); }
           if [ "$BOTS" = 1 ]; then
-            docker build "${args[@]}" -t "$GHCR/forever-trinitycore:$TAG" .
+            docker buildx build "${args[@]}" -t "$GHCR/forever-trinitycore:$TAG" .
             push "$GHCR/forever-trinitycore:$TAG"
             if [ -n "$EXTRA_TAG" ]; then
               docker tag "$GHCR/forever-trinitycore:$TAG" "$GHCR/forever-trinitycore:$EXTRA_TAG"
@@ -128,17 +153,18 @@ jobs:
             fi
             # a pull request leaves bot-bridge at its pin
             if [ "$PR" != true ]; then
-              docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
                 -t "$GHCR/forever-bot-bridge:$TAG" "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
               push "$GHCR/forever-bot-bridge:$TAG"
             fi
           else
-            docker build "${args[@]}" -t "$GHCR/worldserver:$TAG" .
+            docker buildx build "${args[@]}" -t "$GHCR/worldserver:$TAG" .
             push "$GHCR/worldserver:$TAG"
             # the same build, cached: only the target's own layers differ
-            docker build "${args[@]}" --target bnetserver -t "$GHCR/bnetserver:$TAG" .
+            docker buildx build "${args[@]}" --target bnetserver -t "$GHCR/bnetserver:$TAG" .
             push "$GHCR/bnetserver:$TAG"
           fi
+          df -h /
           {
             echo "### ${{ matrix.name }}: $TAG"
             for i in "${pushed[@]}"; do echo "- $i"; done

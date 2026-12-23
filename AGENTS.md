@@ -70,3 +70,5 @@ a second time.
 - **A pull request labelled `ltr`** also gets an image (`pr-images.yml`): `forever-trinitycore:pr-<n>-<sha7>`, rebuilt
   on each push while the label is on, to try it on ForeverDeploy's LTR (`make local-up KC_PROJECT=ltr
   LOCAL_SERVER_TAG=<tag>`) before it is merged. It is never released or promoted. Forks' pull requests are not built.
+  Every push to `main` is built too (`main-<sha7>`, `main`), which keeps the compiler cache warm: image builds carry
+  ccache between runs (`images.yml`), so a pull request's build recompiles only what it changed.
