@@ -59,9 +59,12 @@ ARG REV_BRANCH=
 # recompiles only the files a change touched (as the CI build does since #31). Precompiled headers are off because
 # ccache cannot reuse objects built through them. The cache lives in the builder, never in the image; clear it with
 #   docker builder prune --filter id=forevercore-ccache   (or: docker buildx prune)
+# In CI the cache is carried between runs (images.yml, buildkit-cache-dance), which passes a smaller CCACHE_MAXSIZE to
+# fit GitHub's cache.
+ARG CCACHE_MAXSIZE=15G
 ENV CCACHE_DIR=/root/.ccache \
     CCACHE_BASEDIR=/src/TrinityCore \
-    CCACHE_MAXSIZE=15G \
+    CCACHE_MAXSIZE=${CCACHE_MAXSIZE} \
     CCACHE_COMPILERCHECK=content \
     CCACHE_SLOPPINESS=include_file_ctime,include_file_mtime,time_macros
 WORKDIR /src/TrinityCore/build

@@ -6,6 +6,8 @@
 # and builds again on each push while the label is on. Run it on the LTR from ForeverDeploy:
 #   make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=pr-<n>-<sha7>
 # Neither tag is SemVer, so Kargo never makes freight of it: PTR and live run only releases (release.yml).
+# Every push to main is built the same way, as forever-trinitycore:main-<sha7> and :main (main's latest). That keeps
+# main's compiler cache warm (images.yml), which a pull request's first build starts from, and lets the LTR run main.
 # Pull requests from forks are not built: their GITHUB_TOKEN cannot push packages, and their code is not ours to publish.
 # By hand: Actions > PR images > Run workflow, with the pull request's number.
 name: PR images
@@ -13,6 +15,8 @@ name: PR images
 on:
   pull_request:
     types: [labeled, synchronize, reopened]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       pr:
@@ -28,7 +32,7 @@ jobs:
     name: Resolve
     # labelled ltr just now, or pushed to while it carries the label; never a fork's
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.label.name == 'ltr' ||
         (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ltr'))))
@@ -48,6 +52,10 @@ jobs:
           PR: ${{ github.event.pull_request.number || inputs.pr }}
         run: |
           set -eu
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            { echo "ref=$GITHUB_SHA"; echo "tag=main-${GITHUB_SHA:0:7}"; echo "extra_tag=main"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           read -r sha repo state < <(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"\(.head.sha) \(.head.repo.full_name) \(.state)"')
           [ "$repo" = "$GITHUB_REPOSITORY" ] || { echo "::error::#$PR is from $repo, a fork: not built"; exit 1; }
           [ "$state" = open ] || { echo "::error::#$PR is $state"; exit 1; }
@@ -59,7 +67,7 @@ jobs:
     # On the build alone, not the workflow: a run for another label (its resolve skipped) would otherwise cancel a
     # running build. A newer push to the same pull request cancels the older build.
     concurrency:
-      group: pr-images-${{ github.event.pull_request.number || inputs.pr }}
+      group: pr-images-${{ github.event.pull_request.number || inputs.pr || 'main' }}
       cancel-in-progress: true
     permissions:
       contents: read
