@@ -61,8 +61,12 @@ a second time.
 
 - The Ubuntu, macOS and Windows workflows build every pull request with warnings as errors. **Push and let them
   build**; do not build the whole tree locally.
-- Images are built at release only (`images.yml`): `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
-  `forever-trinitycore` (with the bots) and `forever-bot-bridge`, the last two being what ForeverDeploy runs. `docker/README.md` has the image and
-  compose setup; `docker buildx build --check -f docker/Dockerfile .` checks the Dockerfile in seconds.
+- Images are built at release (`images.yml`): `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
+  `forever-trinitycore` (with the bots) and `forever-bot-bridge`, the last two being what ForeverDeploy runs.
+  `docker/README.md` has the image and compose setup; `docker buildx build --check -f docker/Dockerfile .` checks
+  the Dockerfile in seconds.
 - `bash docker/tests/entrypoint_test.sh` checks the entrypoint without a database (with ForeverBots cloned in, also
   the bots' schema import).
+- **A pull request labelled `ltr`** also gets an image (`pr-images.yml`): `forever-trinitycore:pr-<n>-<sha7>`, rebuilt
+  on each push while the label is on, to try it on ForeverDeploy's LTR (`make local-up KC_PROJECT=ltr
+  LOCAL_SERVER_TAG=<tag>`) before it is merged. It is never released or promoted. Forks' pull requests are not built.
