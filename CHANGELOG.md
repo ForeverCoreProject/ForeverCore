@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.46](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.45...v0.1.46) (2026-12-24)
+
+
+### Added
+
+* **sync:** Karrz1/ForeverCore forever at 719197e (healthstone charges, Southshore raid) ([#21](https://github.com/ForeverCoreProject/ForeverCore/issues/21)) ([14d6a27](https://github.com/ForeverCoreProject/ForeverCore/commit/14d6a27396cc92e82d2c8f14bd7d9863920211cc))
+
 ## [0.1.45](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.44-rc.7...v0.1.45) (2026-12-23)
 
 
