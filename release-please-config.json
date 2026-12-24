@@ -3,6 +3,9 @@
   "release-type": "simple",
   "include-component-in-tag": false,
   "include-v-in-tag": true,
+  "versioning": "prerelease",
+  "prerelease": true,
+  "prerelease-type": "rc.1",
   "bump-patch-for-minor-pre-major": true,
   "bootstrap-sha": "ad7989eeae778fb0c71e8881c1c1126b5f7a17a6",
   "changelog-sections": [

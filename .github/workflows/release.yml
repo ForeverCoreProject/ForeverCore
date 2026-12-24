@@ -6,12 +6,15 @@ name: Release
 # 1. Every push to main updates one standing release pull request, "chore(release): release X.Y.Z": release-please reads
 #    the Conventional Commit subjects since the last release (each a squash-merged PR title, checked by pr-title.yml),
 #    works out the bump and writes the version's CHANGELOG.md section.
-#    Versions are plain semver releases (0.1.45, 0.1.46, ...), published as GitHub releases named "Forever 0.1.45". They
-#    went on from blairham/ForeverCore's release candidates (last 0.1.44-rc.7) with a "Release-As: 0.1.45" footer, past
-#    the v0.1.44 that upstream already tagged. To set a version by hand, put a "Release-As: X.Y.Z" footer in a commit on
-#    main.
-# 2. Merging that pull request is the release: release-please tags vX.Y.Z and creates the GitHub release, then the
-#    images job builds and pushes the release's images (images.yml).
+#    Versions are release candidates (0.1.46-rc.1, 0.1.46-rc.2, ...), published as GitHub prereleases named
+#    "Forever 0.1.46-rc.1": PTR runs them. After a final version, the next release is the next patch's rc.1
+#    ("prerelease-type": "rc.1"); after that the rc number goes up. To set a version by hand, put a
+#    "Release-As: X.Y.Z-rc.N" footer in a commit on main.
+# 2. Merging that pull request is the release: release-please tags vX.Y.Z-rc.N and creates the GitHub prerelease,
+#    then the images job builds and pushes the release's images (images.yml). Kargo puts them on PTR.
+# 3. Live never runs an rc. Once PTR has run one, "Promote to live" (promote.yml, by hand) tags the same images vX.Y.Z,
+#    without rebuilding them, publishes the final GitHub release, and opens the pull request that moves the manifest to
+#    X.Y.Z so the next release is X.Y.(Z+1)-rc.1.
 #
 # The release pull request is opened with the organization's release App (vars.RELEASE_APP_CLIENT_ID,
 # secrets.RELEASE_APP_PRIVATE_KEY), not GITHUB_TOKEN: a pull request GITHUB_TOKEN opens runs no workflows, so main's
