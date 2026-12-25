@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.47-rc.3](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.47-rc.2...v0.1.47-rc.3) (2026-12-25)
+
+
+### Added
+
+* **images:** publish the world server as forever-worldserver alone ([#28](https://github.com/ForeverCoreProject/ForeverCore/issues/28)) ([69bbd80](https://github.com/ForeverCoreProject/ForeverCore/commit/69bbd8053f597cdcf4a5b4021fbd78d8850324c8))
+
 ## [0.1.47-rc.2](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.47-rc.1...v0.1.47-rc.2) (2026-12-25)
 
 
