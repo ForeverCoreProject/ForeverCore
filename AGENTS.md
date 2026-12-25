@@ -10,6 +10,7 @@ This repository started as an import of [Karrz1/ForeverCore](https://github.com/
 | Repository | What it is | How it meets this one |
 |---|---|---|
 | [ForeverBots](https://github.com/ForeverCoreProject/ForeverBots) | The PlayerbotV2 bots module, its migrations and tests | Cloned at `src/modules/PlayerbotV2`; `BUILD_PLAYERBOT_V2=1` / the image's `BOTS=1` |
+| [ForeverBnetServer](https://github.com/ForeverCoreProject/ForeverBnetServer) | The login server (`bnetserver`) | Cloned at `src/server/bnetserver`; `docker/components.env` pins the commit the images build |
 | [BotBridge](https://github.com/ForeverCoreProject/BotBridge) | The bots' language-model chat program | Its own image; `docker/components.env` pins the commit a release ships beside the server |
 | ForeverBotsAddon, ForeverBotsPanel, ForeverGMPanel, … | The in-game add-ons | Their own releases; nothing of them is in the server or its image |
 | [ForeverLauncher](https://github.com/ForeverCoreProject/ForeverLauncher) | The launcher and the sign-up website | Talks to bnetserver's launcher REST and the worldserver's SOAP |

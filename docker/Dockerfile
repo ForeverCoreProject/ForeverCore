@@ -3,6 +3,9 @@
 #   docker build -f docker/Dockerfile --target bnetserver -t forever-bnetserver .   the login server alone
 # (docker compose does the same from docker/docker-compose.yml.)
 #
+# The login server is ForeverCoreProject/ForeverBnetServer, checked out at src/server/bnetserver first:
+#   git clone https://github.com/ForeverCoreProject/ForeverBnetServer.git src/server/bnetserver
+#
 # With the bots: clone ForeverCoreProject/ForeverBots to src/modules/PlayerbotV2 first, then add --build-arg BOTS=1.
 #   git clone https://github.com/ForeverCoreProject/ForeverBots.git src/modules/PlayerbotV2
 #
@@ -37,7 +40,8 @@ COPY src/ src/
 ARG BOTS=0
 # The module's world fixes go where the core's updater applies custom world SQL; its own migrations
 # (sql/playerbot_v2, sql/playerbot_shared) stay in the module, where its runner and the entrypoint read them.
-RUN if [ "${BOTS}" = 1 ]; then \
+RUN [ -f src/server/bnetserver/CMakeLists.txt ] || { echo "needs ForeverCoreProject/ForeverBnetServer at src/server/bnetserver" >&2; exit 1; } \
+    && if [ "${BOTS}" = 1 ]; then \
         [ -f src/modules/PlayerbotV2/CMakeLists.txt ] || { echo "BOTS=1 needs ForeverCoreProject/ForeverBots at src/modules/PlayerbotV2" >&2; exit 1; }; \
         if [ -d src/modules/PlayerbotV2/sql/custom_world ]; then cp src/modules/PlayerbotV2/sql/custom_world/*.sql sql/custom/world/; fi; \
     fi \
