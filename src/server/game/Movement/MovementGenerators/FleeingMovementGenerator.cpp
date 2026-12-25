@@ -19,10 +19,15 @@
 #include "ClassicFleeAngle.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "FloorLift.h"
+#include "Map.h"
 #include "MoveSpline.h"
 #include "MoveSplineInit.h"
 #include "ObjectAccessor.h"
 #include "PathGenerator.h"
+#include "PhasingHandler.h"
+#include "VMapFactory.h"
+#include "VMapManager.h"
 
 #define MIN_QUIET_DISTANCE ClassicFleeAngle::MinQuietDistance
 #define MAX_QUIET_DISTANCE ClassicFleeAngle::MaxQuietDistance
@@ -142,6 +147,8 @@ void FleeingMovementGenerator::SetTargetLocation(Unit* owner)
     {
         _path = std::make_unique<PathGenerator>(owner);
         _path->SetPathLengthLimit(30.0f);
+        // A feared player follows this spline through any geometry and falls where it ends: keep its points on the floor.
+        _path->SetLiftOntoFloor(owner->IsPlayer());
     }
 
     bool result = _path->CalculatePath(destination.GetPositionX(), destination.GetPositionY(), destination.GetPositionZ());
@@ -189,8 +196,30 @@ void FleeingMovementGenerator::GetPoint(Unit* owner, Position& position) const
 
     // Classic 1.60: casterAngle is a world angle (attacker -> unit); the step is chosen in world terms (away when near, back toward
     // the attacker when far) and handed over relative to the unit's facing, which is what MovePositionToFirstCollision expects.
+    Position const start = position;
     float const worldAngle = ClassicFleeAngle::StepWorldAngle(casterDistance, casterAngle, frand(-1.0f, 1.0f), frand(0.0f, 2.0f * float(M_PI)));
     owner->MovePositionToFirstCollision(position, distance, ClassicFleeAngle::ToFacingRelative(worldAngle, owner->GetOrientation()));
+
+    // A feared player follows the spline exactly and falls where it ends: keep the run's end on the floor (FloorLift::RunEndZ).
+    if (owner->IsPlayer())
+    {
+        VMAP::VMapManager* const vmgr = VMAP::VMapFactory::createOrGetVMapManager();
+        uint32 const terrainMapId = PhasingHandler::GetTerrainMapId(owner->GetPhaseShift(), owner->GetMapId(),
+            owner->GetMap()->GetTerrain(), position.GetPositionX(), position.GetPositionY());
+        float const eyeZ = start.GetPositionZ() + owner->GetCollisionHeight();
+        constexpr float AboveFloor = 0.2f;   // the point looked at: just above the floor, so an end under it is not seen
+        auto const heightBelow = [&](float z, float maxSearchDist)
+        {
+            return vmgr->getHeight(terrainMapId, position.GetPositionX(), position.GetPositionY(), z, maxSearchDist);
+        };
+        auto const sees = [&](float z)
+        {
+            return vmgr->isInLineOfSight(terrainMapId, start.GetPositionX(), start.GetPositionY(), eyeZ,
+                position.GetPositionX(), position.GetPositionY(), z + AboveFloor, VMAP::ModelIgnoreFlags::Nothing);
+        };
+        position.m_positionZ = FloorLift::RunEndZ(start.GetPositionZ(), position.GetPositionZ(), start.GetExactDist2d(position),
+            heightBelow, sees);
+    }
 }
 
 //---- TimedFleeingMovementGenerator

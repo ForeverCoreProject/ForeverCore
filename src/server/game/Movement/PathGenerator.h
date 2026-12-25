@@ -126,6 +126,8 @@ class TC_GAME_API PathGenerator
         void SetUseStraightPath(bool useStraightPath) { _useStraightPath = useStraightPath; }
         void SetPathLengthLimit(float distance) { _pointPathLimit = std::min<uint32>(uint32(distance/SMOOTH_PATH_STEP_SIZE), _maxPointPathLimit); }
         void SetUseRaycast(bool useRaycast) { _useRaycast = useRaycast; }
+        // A player the server moves along this path (a fear): points under a cave or building floor are lifted onto it (FloorLift.h).
+        void SetLiftOntoFloor(bool lift) { _liftOntoFloor = lift; }
 
         // result getters
         G3D::Vector3 const& GetStartPosition() const { return _startPosition; }
@@ -187,6 +189,7 @@ class TC_GAME_API PathGenerator
         dtQueryFilterTC _filter;  // use single filter for all movements, update it when needed
         bool _avoidWater = false;
         bool _ignoreLiquidRouteCheck = false;
+        bool _liftOntoFloor = false;            // see SetLiftOntoFloor
         bool _wetRoute = false;
         std::string _diveRefusal;
         std::string _incompleteReason;

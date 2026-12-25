@@ -22,6 +22,7 @@
 #include "DetourCommon.h"
 #include "DetourNavMeshQuery.h"
 #include "DisableMgr.h"
+#include "FloorLift.h"
 #include "G3DPosition.hpp"
 #include "Log.h"
 #include "MMapManager.h"
@@ -1337,8 +1338,20 @@ void PathGenerator::NormalizePath(bool meshPoints)
     constexpr float kMaxWaterPolyRise = 1.5f;
     Unit const* unit = _source->ToUnit();
     bool const walksWaterBed = unit && !unit->CanSwim() && !unit->CanFly();
+    // Static geometry only: the .map surface of a map made of a single building (Molten Core) can lie above its floor, and
+    // lifting onto it would raise the point into the air.
+    VMAP::VMapManager* const vmgr = _liftOntoFloor ? VMAP::VMapFactory::createOrGetVMapManager() : nullptr;
     for (uint32 i = 0; i < _pathPoints.size(); ++i)
     {
+        if (vmgr)
+        {
+            uint32 const terrainMapId = PhasingHandler::GetTerrainMapId(_source->GetPhaseShift(), _source->GetMapId(),
+                _source->GetMap()->GetTerrain(), _pathPoints[i].x, _pathPoints[i].y);
+            float const floorZ = vmgr->getHeight(terrainMapId, _pathPoints[i].x, _pathPoints[i].y,
+                _pathPoints[i].z + FloorLift::SearchRise, FloorLift::SearchRise);
+            _pathPoints[i].z = FloorLift::LiftedZ(_pathPoints[i].z, floorZ);
+        }
+
         float z = _pathPoints[i].z;
         _source->UpdateAllowedPositionZ(_pathPoints[i].x, _pathPoints[i].y, z);
         bool throughWater = false;
