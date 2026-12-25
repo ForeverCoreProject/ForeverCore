@@ -2,4 +2,4 @@
 # release"). Move REF in the same pull request that takes a newer upstream release.
 REPO=Karrz1/ForeverCore
 BRANCH=forever
-REF=719197e82751d95831b72f6cc01f2d2ee14f907c
+REF=a6a839e73d0a0461e35b9146ea9fdc343caaa232
