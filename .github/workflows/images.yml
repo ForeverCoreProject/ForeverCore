@@ -1,4 +1,5 @@
-# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z); to build a
+# The server images of a release. Called by release.yml when a release is cut, with its tag (vX.Y.Z-rc.N; promote.yml
+# later tags the same images vX.Y.Z for live, without rebuilding them); to build a
 # release's images again, re-run that release run's Images job. There is no by-hand trigger: a run of a ref of its
 # choosing would save its compiler cache where releases restore from (see "ccache" below). Every image a deploy can
 # run is a release, so the tag names the commit and the CHANGELOG.md section it came from. They build from docker/Dockerfile with `docker buildx build`,

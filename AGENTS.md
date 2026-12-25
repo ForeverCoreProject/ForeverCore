@@ -37,8 +37,10 @@ gh pr create --repo ForeverCoreProject/ForeverCore --title "feat(sync): Karrz1/F
 - **In a conflict, upstream's version wins** for anything upstream has shipped. Keep ours only for what is ours.
 - If upstream took one of our changes, its version replaces ours; delete our copy of an SQL update it shipped under
   another name rather than keeping both.
-- Versions follow upstream's: releases are release candidates of the next upstream version (`release.yml`). After a
-  sync to upstream X.Y.Z, start the next line with a `Release-As: <next>-rc.1` footer.
+- Releases are release candidates, `vX.Y.Z-rc.N` (`release.yml`), and PTR runs them. Live never runs an rc: once PTR
+  has run one, **Promote to live** (`promote.yml`, by hand) tags its images `vX.Y.Z` without rebuilding them,
+  publishes the final release, and opens the pull request that moves the manifest to `X.Y.Z`. Merge that pull request
+  before the next release pull request. To start a line by hand, use a `Release-As: X.Y.Z-rc.1` footer.
 
 ## Changes
 

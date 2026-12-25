@@ -1,0 +1,127 @@
+name: Promote to live
+
+# Live never runs a release candidate. Once PTR has run vX.Y.Z-rc.N and the maintainer says it is good, run this by
+# hand with that tag. It:
+#
+# 1. tags the rc's images vX.Y.Z on GHCR (crane tag: the same digests, nothing is rebuilt), so live runs exactly the
+#    build PTR ran, under a final tag. A site's Kargo makes live's freight of that tag (ForeverDeploy's Warehouse
+#    "server" takes final versions only); promoting it to the live stage is still done by hand.
+# 2. publishes the GitHub release vX.Y.Z ("Forever X.Y.Z", latest) at the rc's commit, its notes being those of every
+#    X.Y.Z rc. The launcher's Patch Notes show live realms these final releases only.
+# 3. opens "chore(release): X.Y.Z is live", which moves .release-please-manifest.json to X.Y.Z so that the next release
+#    is X.Y.(Z+1)-rc.1 rather than another X.Y.Z rc. Merge it; until it is merged a release would be X.Y.Z-rc.(N+1).
+#
+# The tag is created with GITHUB_TOKEN, so it starts no workflow: release.yml's images job is not run again.
+on:
+  workflow_dispatch:
+    inputs:
+      rc:
+        description: "The release candidate PTR ran, vX.Y.Z-rc.N"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-branch
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote ${{ inputs.rc }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the final tag and release
+      packages: write # ghcr.io tags
+    env:
+      RC: ${{ inputs.rc }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the release candidate
+        id: check
+        run: |
+          set -eu
+          [[ "$RC" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-rc\.[0-9]+$ ]] || { echo "::error::$RC is not vX.Y.Z-rc.N"; exit 1; }
+          version="${BASH_REMATCH[1]}"
+          [ "$(gh release view "$RC" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = true ] \
+            || { echo "::error::$RC is not a prerelease of this repository"; exit 1; }
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::v$version is already released"; exit 1
+          fi
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            -q ".[] | select(.tag_name | startswith(\"v$version-rc.\")) | .tag_name" | sort -V | tail -1)"
+          [ "$newest" = "$RC" ] || echo "::warning::$newest is newer than $RC; promoting $RC as asked"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RC" -q .sha)"
+          {
+            echo "version=$version"
+            echo "sha=$sha"
+            echo "owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b # v0.7
+
+      - name: Tag the images
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          GHCR: ghcr.io/${{ steps.check.outputs.owner }}
+        run: |
+          set -eu
+          echo "${{ github.token }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "### $RC promoted to v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          for name in forever-trinitycore forever-bot-bridge worldserver bnetserver; do
+            src="$(crane digest "$GHCR/$name:$RC")"
+            crane tag "$GHCR/$name:$RC" "v$VERSION"
+            dst="$(crane digest "$GHCR/$name:v$VERSION")"
+            [ "$src" = "$dst" ] || { echo "::error::$name:v$VERSION is $dst, not $RC's $src"; exit 1; }
+            echo "- $GHCR/$name:v$VERSION = $src" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Publish the release
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          set -eu
+          {
+            echo "Live runs the build PTR ran as $RC, tagged v$VERSION."
+            echo
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+              -q ".[] | select(.tag_name | startswith(\"v$VERSION-rc.\")) | .tag_name" | sort -rV |
+              while read -r tag; do
+                gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body -q .body
+                echo
+              done
+          } > notes.md
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "Forever $VERSION" \
+            --notes-file notes.md --latest
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Move the manifest to the final version
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -eu
+          branch="release/live-$VERSION"
+          printf '{".":"%s"}\n' "$VERSION" > .release-please-manifest.json
+          git config user.name "${APP}[bot]"
+          git config user.email "${APP}[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "chore(release): $VERSION is live"
+          git push -q origin "$branch"
+          gh pr create --base main --head "$branch" --title "chore(release): $VERSION is live" --body \
+            "v$VERSION is released from $RC (the same images). This moves the release-please manifest to $VERSION so the next release is the next patch's rc.1, not another $VERSION rc. Merge it before the next release pull request is merged."
