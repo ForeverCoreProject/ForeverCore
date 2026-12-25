@@ -6,17 +6,18 @@
 # exactly as on a laptop, natively on GitHub's arm64 runner (free for public repositories): emulating the compile under
 # QEMU would take hours.
 #
-# Published to ghcr.io/<owner>/ (public packages), and nowhere else:
-#   worldserver:vX.Y.Z           the plain server (it also runs bnetserver)
-#   bnetserver:vX.Y.Z            the login server alone
-#   forever-trinitycore:vX.Y.Z   with the bots: ForeverCoreProject/ForeverBots at FOREVERBOTS_REF (docker/components.env)
-# Every image builds bnetserver from ForeverCoreProject/ForeverBnetServer at BNETSERVER_REF (docker/components.env).
-#   forever-bot-bridge:vX.Y.Z    ForeverCoreProject/BotBridge at BOTBRIDGE_REF
-# The last two are what ForeverDeploy runs (SITE_REGISTRY=ghcr.io/forevercoreproject): a site's Kargo makes a freight
-# only of a forever-trinitycore and forever-bot-bridge with the same tag.
+# Published to ghcr.io/<owner>/ (a public package), and nowhere else:
+#   forever-worldserver:vX.Y.Z   the world server with the bots: ForeverCoreProject/ForeverBots at FOREVERBOTS_REF
+#                                (docker/components.env). The build needs ForeverCoreProject/ForeverBnetServer at
+#                                BNETSERVER_REF too, so the image also carries a bnetserver binary.
+# What ForeverDeploy runs as the world server (SITE_REGISTRY=ghcr.io/forevercoreproject): a site's Kargo makes freight of
+# each forever-worldserver release. The other images have their own repositories and versions: the login server is
+# ForeverCoreProject/ForeverBnetServer's forever-bnetserver, the bot bridge ForeverCoreProject/BotBridge's
+# forever-bot-bridge (from v1.0.0; its v0.1.x tags were built here). forever-trinitycore, worldserver and bnetserver are
+# what releases up to 0.1.47-rc.2 published; their release tags were copied to forever-worldserver.
 #
 # pr-images.yml calls it too, for a pull request labelled ltr and for every push to main: with `ref` and `pr: true` it
-# builds only forever-trinitycore (the LTR runs it as world server and login; bot-bridge stays at its pin), tagged `tag`
+# builds forever-worldserver as a release does, without the map tools (the LTR runs it as its world servers), tagged `tag`
 # (pr-<n>-<sha7> or main-<sha7>, one per commit) and `extra_tag` (pr-<n> or main, the latest). Neither is SemVer, so Kargo never makes
 # freight of them.
 name: Images
@@ -37,7 +38,7 @@ on:
         type: string
         default: ""
       pr:
-        description: "A pull request's or main's build: forever-trinitycore alone, without the map tools"
+        description: "A pull request's or main's build: without the map tools"
         type: boolean
         default: false
 
@@ -55,8 +56,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # a pull request's build is the bots' server alone; a release builds both
-        include: ${{ fromJSON(inputs.pr && '[{"name":"server with bots","bots":1}]' || '[{"name":"server","bots":0},{"name":"server with bots","bots":1}]') }}
+        # one image, the world server with the bots (bots: 1 keeps the compiler cache's key, image-ccache-bots1)
+        include: [{ name: forever-worldserver, bots: 1 }]
     steps:
       # The compile needs ~12 GB (sources, objects, Boost, the image layers); the standard runner image ships SDKs this
       # build never uses. Removing them frees well over that, so no larger (paid) runner is needed.
@@ -79,7 +80,7 @@ jobs:
           set -eu
           echo "hash=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
           echo "date=$(git show -s --format=%ci HEAD)" >> "$GITHUB_OUTPUT"
-          for k in FOREVERBOTS_REF BOTBRIDGE_REF BNETSERVER_REF; do
+          for k in FOREVERBOTS_REF BNETSERVER_REF; do
             v="$(sed -n "s/^${k}=//p" docker/components.env)"
             [ -n "$v" ] || { echo "::error::docker/components.env has no $k"; exit 1; }
             echo "$(echo "$k" | tr 'A-Z_' 'a-z-')=$v" >> "$GITHUB_OUTPUT"
@@ -143,7 +144,6 @@ jobs:
           PR: ${{ inputs.pr }}
           BOTS: ${{ matrix.bots }}
           GHCR: ghcr.io/${{ steps.rev.outputs.owner }}
-          BOTBRIDGE_REF: ${{ steps.rev.outputs.botbridge-ref }}
           FOREVERBOTS_REF: ${{ steps.rev.outputs.foreverbots-ref }}
           BNETSERVER_REF: ${{ steps.rev.outputs.bnetserver-ref }}
         run: |
@@ -154,31 +154,16 @@ jobs:
                 --build-arg REV_BRANCH="$TAG" --build-arg BOTS="$BOTS" --build-arg BUILD_JOBS="$(nproc)" -f docker/Dockerfile)
           pushed=()
           push() { docker push "$1"; pushed+=("$1"); }
-          if [ "$BOTS" = 1 ]; then
-            docker buildx build "${args[@]}" -t "$GHCR/forever-trinitycore:$TAG" .
-            push "$GHCR/forever-trinitycore:$TAG"
-            if [ -n "$EXTRA_TAG" ]; then
-              docker tag "$GHCR/forever-trinitycore:$TAG" "$GHCR/forever-trinitycore:$EXTRA_TAG"
-              push "$GHCR/forever-trinitycore:$EXTRA_TAG"
-            fi
-            # a pull request leaves bot-bridge at its pin
-            if [ "$PR" != true ]; then
-              docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-                -t "$GHCR/forever-bot-bridge:$TAG" "https://github.com/ForeverCoreProject/BotBridge.git#$BOTBRIDGE_REF"
-              push "$GHCR/forever-bot-bridge:$TAG"
-            fi
-          else
-            docker buildx build "${args[@]}" -t "$GHCR/worldserver:$TAG" .
-            push "$GHCR/worldserver:$TAG"
-            # the same build, cached: only the target's own layers differ
-            docker buildx build "${args[@]}" --target bnetserver -t "$GHCR/bnetserver:$TAG" .
-            push "$GHCR/bnetserver:$TAG"
+          docker buildx build "${args[@]}" -t "$GHCR/forever-worldserver:$TAG" .
+          push "$GHCR/forever-worldserver:$TAG"
+          if [ -n "$EXTRA_TAG" ]; then
+            docker tag "$GHCR/forever-worldserver:$TAG" "$GHCR/forever-worldserver:$EXTRA_TAG"
+            push "$GHCR/forever-worldserver:$EXTRA_TAG"
           fi
           df -h /
           {
             echo "### ${{ matrix.name }}: $TAG"
             for i in "${pushed[@]}"; do echo "- $i"; done
             if [ "$PR" = true ]; then echo "Run it on the LTR (ForeverDeploy): make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=$TAG"; fi
-            echo "ForeverBnetServer $BNETSERVER_REF"
-            if [ "$BOTS" = 1 ]; then echo "ForeverBots $FOREVERBOTS_REF, BotBridge $BOTBRIDGE_REF"; fi
+            echo "ForeverBnetServer $BNETSERVER_REF, ForeverBots $FOREVERBOTS_REF"
           } >> "$GITHUB_STEP_SUMMARY"

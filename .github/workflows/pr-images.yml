@@ -1,12 +1,12 @@
 # A pull request's server image, to try it on the LTR before it is merged and released. Label the pull request `ltr`:
-# this builds forever-trinitycore from its head (images.yml, `pr: true`) and pushes it to GHCR as
-#   forever-trinitycore:pr-<n>-<sha7>   this commit's build: one tag per commit, since the kind nodes pull
+# this builds forever-worldserver from its head (images.yml, `pr: true`) and pushes it to GHCR as
+#   forever-worldserver:pr-<n>-<sha7>   this commit's build: one tag per commit, since the kind nodes pull
 #                                       IfNotPresent and would keep running an old image under a reused tag
-#   forever-trinitycore:pr-<n>          the pull request's latest build
+#   forever-worldserver:pr-<n>          the pull request's latest build
 # and builds again on each push while the label is on. Run it on the LTR from ForeverDeploy:
 #   make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=pr-<n>-<sha7>
 # Neither tag is SemVer, so Kargo never makes freight of it: PTR and live run only releases (release.yml).
-# Every push to main is built the same way, as forever-trinitycore:main-<sha7> and :main (main's latest). That keeps
+# Every push to main is built the same way, as forever-worldserver:main-<sha7> and :main (main's latest). That keeps
 # main's compiler cache warm (images.yml), which a pull request's first build starts from, and lets the LTR run main.
 # Pull requests from forks are not built: their GITHUB_TOKEN cannot push packages, and their code is not ours to publish.
 # To build again, remove the label and add it back. There is no by-hand trigger: it would run in main's context and
