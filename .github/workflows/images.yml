@@ -10,6 +10,7 @@
 #   worldserver:vX.Y.Z           the plain server (it also runs bnetserver)
 #   bnetserver:vX.Y.Z            the login server alone
 #   forever-trinitycore:vX.Y.Z   with the bots: ForeverCoreProject/ForeverBots at FOREVERBOTS_REF (docker/components.env)
+# Every image builds bnetserver from ForeverCoreProject/ForeverBnetServer at BNETSERVER_REF (docker/components.env).
 #   forever-bot-bridge:vX.Y.Z    ForeverCoreProject/BotBridge at BOTBRIDGE_REF
 # The last two are what ForeverDeploy runs (SITE_REGISTRY=ghcr.io/forevercoreproject): a site's Kargo makes a freight
 # only of a forever-trinitycore and forever-bot-bridge with the same tag.
@@ -78,12 +79,19 @@ jobs:
           set -eu
           echo "hash=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
           echo "date=$(git show -s --format=%ci HEAD)" >> "$GITHUB_OUTPUT"
-          for k in FOREVERBOTS_REF BOTBRIDGE_REF; do
+          for k in FOREVERBOTS_REF BOTBRIDGE_REF BNETSERVER_REF; do
             v="$(sed -n "s/^${k}=//p" docker/components.env)"
             [ -n "$v" ] || { echo "::error::docker/components.env has no $k"; exit 1; }
             echo "$(echo "$k" | tr 'A-Z_' 'a-z-')=$v" >> "$GITHUB_OUTPUT"
           done
           echo "owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Login server
+        uses: actions/checkout@v7
+        with:
+          repository: ForeverCoreProject/ForeverBnetServer
+          ref: ${{ steps.rev.outputs.bnetserver-ref }}
+          path: src/server/bnetserver
 
       - name: Bots module
         if: matrix.bots == 1
@@ -137,6 +145,7 @@ jobs:
           GHCR: ghcr.io/${{ steps.rev.outputs.owner }}
           BOTBRIDGE_REF: ${{ steps.rev.outputs.botbridge-ref }}
           FOREVERBOTS_REF: ${{ steps.rev.outputs.foreverbots-ref }}
+          BNETSERVER_REF: ${{ steps.rev.outputs.bnetserver-ref }}
         run: |
           set -eu
           # TOOLS=0 for a pull request's or main's build: the LTR takes its game data from S3, never from the extractors
@@ -170,5 +179,6 @@ jobs:
             echo "### ${{ matrix.name }}: $TAG"
             for i in "${pushed[@]}"; do echo "- $i"; done
             if [ "$PR" = true ]; then echo "Run it on the LTR (ForeverDeploy): make local-up KC_PROJECT=ltr LOCAL_SERVER_TAG=$TAG"; fi
+            echo "ForeverBnetServer $BNETSERVER_REF"
             if [ "$BOTS" = 1 ]; then echo "ForeverBots $FOREVERBOTS_REF, BotBridge $BOTBRIDGE_REF"; fi
           } >> "$GITHUB_STEP_SUMMARY"

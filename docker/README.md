@@ -4,7 +4,8 @@ Runs this ForeverCore checkout as a server for the **WoW Forever client (Classic
 and `bnetserver` (Battle.net login over TLS), plus a one-shot extractor for the game data. The image is compiled
 from the sources in this repository, so what you run is exactly what is checked out.
 
-The bots are a module of their own, [ForeverCoreProject/ForeverBots](https://github.com/ForeverCoreProject/ForeverBots),
+The login server is [ForeverCoreProject/ForeverBnetServer](https://github.com/ForeverCoreProject/ForeverBnetServer),
+cloned into `src/server/bnetserver`. The bots are a module of their own, [ForeverCoreProject/ForeverBots](https://github.com/ForeverCoreProject/ForeverBots),
 cloned into `src/modules/PlayerbotV2` (see [Bots](#bots)); their chat program is
 [ForeverCoreProject/BotBridge](https://github.com/ForeverCoreProject/BotBridge). The players' side (the launcher, and
 the account sign-up website that runs next to this server) is
@@ -17,6 +18,7 @@ and the game client (to extract its data). Everything runs from this folder:
 
 ```sh
 git clone https://github.com/ForeverCoreProject/ForeverCore.git && cd ForeverCore
+git clone https://github.com/ForeverCoreProject/ForeverBnetServer.git src/server/bnetserver   # the login server
 git clone https://github.com/ForeverCoreProject/ForeverBots.git src/modules/PlayerbotV2   # the bots; skip for none
 cd docker
 cp .env.example .env               # passwords, PUBLIC_ADDRESS (public IP or DNS name), WOW_DIR, CLIENT_BUILD
@@ -187,7 +189,7 @@ on a small machine). Count about 2.9 GB of RAM plus 4 MB per awake bot.
 | Path | What it is |
 |---|---|
 | `Dockerfile` | Compiles worldserver, bnetserver and the extractors from the repository root; downloads the Forever database release. Targets `worldserver` (the default) and `bnetserver`. |
-| `components.env` | The ForeverBots and BotBridge commits a release's images are built with. |
+| `components.env` | The ForeverBnetServer, ForeverBots and BotBridge commits a release's images are built with. |
 | `docker-compose.yml`, `.env.example` | mysql, worldserver, bnetserver, extractor (profile `tools`). |
 | `entrypoint.sh` | Writes the configs from the environment at start, marks the realm online. |
 | `extract.sh` | Game data extraction (maps, vmaps, and the mmaps navigation mesh; `MMAPS_ONLY=1` for the mesh alone). |

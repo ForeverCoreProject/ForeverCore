@@ -30,6 +30,16 @@ jobs:
             launcher: ccache
     steps:
     - uses: actions/checkout@v7
+    - name: Login server pin (docker/components.env)
+      id: bnet
+      shell: bash
+      run: echo "ref=$(sed -n 's/^BNETSERVER_REF=//p' docker/components.env)" >> "$GITHUB_OUTPUT"
+    - name: Check out the login server (ForeverCoreProject/ForeverBnetServer)
+      uses: actions/checkout@v7
+      with:
+        repository: ForeverCoreProject/ForeverBnetServer
+        ref: ${{ steps.bnet.outputs.ref }}
+        path: src/server/bnetserver
     - name: Set reusable strings
       id: strings
       shell: bash

@@ -19,6 +19,16 @@ jobs:
       OPENSSL_ROOT_DIR: C:/libs/openssl
     steps:
     - uses: actions/checkout@v7
+    - name: Login server pin (docker/components.env)
+      id: bnet
+      shell: bash
+      run: echo "ref=$(sed -n 's/^BNETSERVER_REF=//p' docker/components.env)" >> "$GITHUB_OUTPUT"
+    - name: Check out the login server (ForeverCoreProject/ForeverBnetServer)
+      uses: actions/checkout@v7
+      with:
+        repository: ForeverCoreProject/ForeverBnetServer
+        ref: ${{ steps.bnet.outputs.ref }}
+        path: src/server/bnetserver
 
     # The runner image's MySQL moves with its updates (8.0, then 8.4): use the one on PATH, as CMake does
     - name: Locate MySQL
