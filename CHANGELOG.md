@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.47-rc.1](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.46...v0.1.47-rc.1) (2026-12-25)
+
+
+### Added
+
+* **sync:** Karrz1/ForeverCore forever at 54d0dfb (Vanilla Permafrost and Cone of Cold options) ([#24](https://github.com/ForeverCoreProject/ForeverCore/issues/24)) ([afd5718](https://github.com/ForeverCoreProject/ForeverCore/commit/afd57181ce2d40b76d778983ec1173bfb26f7d5b))
+
+
+### Fixed
+
+* **barrow:** stop fungal trash healing 20% a second from Curative Spores ([#25](https://github.com/ForeverCoreProject/ForeverCore/issues/25)) ([ea6ff31](https://github.com/ForeverCoreProject/ForeverCore/commit/ea6ff31a910dd7281549c13234a9f276fffdaef8))
+
 ## [0.1.46](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.45...v0.1.46) (2026-12-24)
 
 
