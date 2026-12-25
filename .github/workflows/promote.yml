@@ -69,7 +69,8 @@ jobs:
           set -eu
           echo "${{ github.token }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
           echo "### $RC promoted to v$VERSION" >> "$GITHUB_STEP_SUMMARY"
-          for name in forever-trinitycore forever-bot-bridge worldserver bnetserver; do
+          # the world server only: the login server and the bot bridge are released by their own repositories
+          for name in forever-worldserver; do
             src="$(crane digest "$GHCR/$name:$RC")"
             crane tag "$GHCR/$name:$RC" "v$VERSION"
             dst="$(crane digest "$GHCR/$name:v$VERSION")"

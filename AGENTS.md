@@ -64,13 +64,14 @@ a second time.
 
 - The Ubuntu, macOS and Windows workflows build every pull request with warnings as errors. **Push and let them
   build**; do not build the whole tree locally.
-- Images are built at release (`images.yml`): `ghcr.io/forevercoreproject/worldserver`, `bnetserver`,
-  `forever-trinitycore` (with the bots) and `forever-bot-bridge`, the last two being what ForeverDeploy runs.
+- One image is built at release (`images.yml`): `ghcr.io/forevercoreproject/forever-worldserver`, the world server
+  with the bots, which ForeverDeploy runs. The login server (`forever-bnetserver`) and the bot bridge
+  (`forever-bot-bridge`) are images of their own, released by ForeverBnetServer and BotBridge on their own versions.
   `docker/README.md` has the image and compose setup; `docker buildx build --check -f docker/Dockerfile .` checks
   the Dockerfile in seconds.
 - `bash docker/tests/entrypoint_test.sh` checks the entrypoint without a database (with ForeverBots cloned in, also
   the bots' schema import).
-- **A pull request labelled `ltr`** also gets an image (`pr-images.yml`): `forever-trinitycore:pr-<n>-<sha7>`, rebuilt
+- **A pull request labelled `ltr`** also gets an image (`pr-images.yml`): `forever-worldserver:pr-<n>-<sha7>`, rebuilt
   on each push while the label is on, to try it on ForeverDeploy's LTR (`make local-up KC_PROJECT=ltr
   LOCAL_SERVER_TAG=<tag>`) before it is merged. It is never released or promoted. Forks' pull requests are not built.
   Every push to `main` is built too (`main-<sha7>`, `main`), which keeps the compiler cache warm: image builds carry

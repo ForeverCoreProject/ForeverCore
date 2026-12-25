@@ -61,7 +61,7 @@ services:
         BUILD_JOBS: ${BUILD_JOBS:-4}
         # 1 = the bots, from ForeverCoreProject/ForeverBots cloned to src/modules/PlayerbotV2 (README, "Bots")
         BOTS: ${BOTS:-0}
-    image: forever-trinitycore:latest
+    image: forever-worldserver:latest
     command: ["worldserver"]
     networks: [forever]
     restart: unless-stopped
@@ -92,7 +92,7 @@ services:
 
   # Bot chat: reads worldserver's bridge folder and asks a model on an OpenAI-style service (default: Ollama on the
   # Docker host, model "forevercore-bots", which the launcher's Bots tab sets up). Without a model, bots use fixed lines.
-  # Built from ForeverCoreProject/BotBridge (BOTBRIDGE_REF in components.env pins what a release ships).
+  # Built from ForeverCoreProject/BotBridge at BOTBRIDGE_REF (.env, main by default); sites run its released image.
   bot-bridge:
     build:
       context: https://github.com/ForeverCoreProject/BotBridge.git#${BOTBRIDGE_REF:-main}
@@ -111,7 +111,7 @@ services:
       - bridge:/bridge
 
   bnetserver:
-    image: forever-trinitycore:latest
+    image: forever-worldserver:latest
     pull_policy: never   # local image, built by the worldserver service
     command: ["bnetserver"]
     networks: [forever]
@@ -141,7 +141,7 @@ services:
 
   # Game data extraction from the client: docker compose run --rm extractor
   extractor:
-    image: forever-trinitycore:latest
+    image: forever-worldserver:latest
     pull_policy: never   # local image: run "docker compose build" first
     profiles: ["tools"]
     entrypoint: ["/usr/local/bin/extract.sh"]
