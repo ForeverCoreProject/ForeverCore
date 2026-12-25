@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.47-rc.2](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.47-rc.1...v0.1.47-rc.2) (2026-12-25)
+
+
+### Added
+
+* **pdump:** export and import a character through SOAP ([#15](https://github.com/ForeverCoreProject/ForeverCore/issues/15)) ([4968356](https://github.com/ForeverCoreProject/ForeverCore/commit/496835608c5d68e3e3b6afdf10f57e1773dab012))
+
+
+### Fixed
+
+* **movement:** keep a feared player on the floor, with or without a navmesh ([#14](https://github.com/ForeverCoreProject/ForeverCore/issues/14)) ([2e8b709](https://github.com/ForeverCoreProject/ForeverCore/commit/2e8b70994510c5c4b1c4b6a8b33ef297812f5036))
+
 ## [0.1.47-rc.1](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.46...v0.1.47-rc.1) (2026-12-25)
 
 
