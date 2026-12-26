@@ -195,6 +195,24 @@ checks=$((checks + 1))
 d="$TMP/badgroup"
 run_configure "$d" REALM_GROUP=0 && fail "REALM_GROUP=0 accepted"
 
+# --- update_realmlist (bnetserver): writes realm REALM_ID's address only with LOGIN_SETS_REALM=1 (docker compose)
+login_realm() { # login_realm [VAR=value ...]
+    env -i PATH="$PATH" DB_PASSWORD=x SQL_LOG="$TMP/login.log" "$@" bash -c '
+        source "$1"
+        auth_q() { echo "$1" | tr -s " \n" " " >>"$SQL_LOG"; echo >>"$SQL_LOG"; case "$1" in "SELECT COUNT(*)"*) echo 1 ;; esac; }
+        update_realmlist >/dev/null
+    ' _ "$ENTRYPOINT"
+}
+rm -f "$TMP/login.log"
+login_realm PUBLIC_ADDRESS=login.example
+checks=$((checks + 1))
+[ -s "$TMP/login.log" ] && fail "update_realmlist wrote the realm list without LOGIN_SETS_REALM: $(cat "$TMP/login.log")"
+rm -f "$TMP/login.log"
+login_realm PUBLIC_ADDRESS=login.example LOGIN_SETS_REALM=1
+checks=$((checks + 1))
+grep -q "UPDATE \`auth\`.realmlist SET name='Forever', address='login.example'.* WHERE id=70" "$TMP/login.log" \
+    || fail "update_realmlist LOGIN_SETS_REALM=1: no address UPDATE: $(cat "$TMP/login.log" 2>/dev/null)"
+
 # --- WORLD_UPDATES: one realm of a group applies the shared world and hotfixes updates (ForeverCoreProject/ForeverDeploy#53)
 for row in "1 1 15" "0 1 3" "0 0 2" "1 0 14"; do
     read -r world auth want <<<"$row"
