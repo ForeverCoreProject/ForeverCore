@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.47-rc.4](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.47-rc.3...v0.1.47-rc.4) (2026-12-26)
+
+
+### Fixed
+
+* **docker:** the login server no longer rewrites its realm's address ([#30](https://github.com/ForeverCoreProject/ForeverCore/issues/30)) ([9f69ed2](https://github.com/ForeverCoreProject/ForeverCore/commit/9f69ed25ef6f05a236a6f7a52fc4f3ee66d4c012))
+
 ## [0.1.47-rc.3](https://github.com/ForeverCoreProject/ForeverCore/compare/v0.1.47-rc.2...v0.1.47-rc.3) (2026-12-25)
 
 
