@@ -412,7 +412,14 @@ write_client_build_override() {
 }
 
 # The realm row is created by the auth updates that worldserver applies on its first start.
+# Only with LOGIN_SETS_REALM=1 (docker compose, where the worldserver has no PUBLIC_ADDRESS of its own): elsewhere each
+# worldserver keeps its own row (register_realm), and the login's PUBLIC_ADDRESS is not where its realm listens. A login
+# server writing it pointed realm 70 at the login's load balancer on every restart.
 update_realmlist() {
+    if [ "${LOGIN_SETS_REALM:-0}" != 1 ]; then
+        echo "[entrypoint] realm addresses are the worldservers' own (LOGIN_SETS_REALM is not 1)"
+        return 0
+    fi
     echo "[entrypoint] waiting for realm ${REALM_ID} in ${AUTH_DB}.realmlist (worldserver creates it on first start)..."
     until [ "$(auth_q "SELECT COUNT(*) FROM \`${AUTH_DB}\`.realmlist WHERE id=${REALM_ID}" 2>/dev/null || echo 0)" = "1" ]; do
         sleep 5

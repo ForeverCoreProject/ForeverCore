@@ -123,6 +123,8 @@ services:
         condition: service_started
     environment:
       <<: *trinity-env
+      # this worldserver has no PUBLIC_ADDRESS: the login sets realm REALM_ID's name and addresses (entrypoint.sh)
+      LOGIN_SETS_REALM: 1
       PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:-127.0.0.1}
       REALM_LOCAL_ADDRESS: ${REALM_LOCAL_ADDRESS:-127.0.0.1}
       REALM_LOCAL_SUBNET_MASK: ${REALM_LOCAL_SUBNET_MASK:-255.255.255.0}

@@ -97,7 +97,9 @@ realm show up as PvP or Roleplay.
 At every start the worldserver adds its realm to `auth.realmlist` when the row is missing (with `REALM_NAME`,
 `PUBLIC_ADDRESS` and the first realm's build, `Region` and `Battlegroup`), and sets its port, icon and content set.
 When `PUBLIC_ADDRESS` is in its environment (the entrypoint then sets `REALM_PUBLIC`) it also keeps the realm's name
-and addresses current; bnetserver still does that for its own `REALM_ID`. `GameType` and the rest in `overrides/worldserver.conf` still win over all of this.
+and addresses current. bnetserver does that for its own `REALM_ID` only with `LOGIN_SETS_REALM=1`, as this compose
+file sets it (its worldserver has no `PUBLIC_ADDRESS`); a login running apart from its realms (Kubernetes) leaves every
+row to its worldserver, since the login's `PUBLIC_ADDRESS` is not where a realm listens. `GameType` and the rest in `overrides/worldserver.conf` still win over all of this.
 
 A second realm needs:
 
